@@ -5,11 +5,13 @@ import type { AttendanceRecord } from "@/lib/attendance/types"
 export async function fetchAttendance(params?: {
   studentId?: string
   date?: string
+  courseId?: string
 }): Promise<AttendanceRecord[]> {
   const { data } = await api.get<AttendanceRecord[]>("/attendance", {
     params: {
       studentId: params?.studentId || undefined,
       date: params?.date || undefined,
+      courseId: params?.courseId || undefined,
     },
   })
   return data
@@ -22,16 +24,32 @@ export async function fetchAttendanceRecord(
   return data
 }
 
+export type CreateAttendancePayload = {
+  courseId: string
+  studentId: string
+  date: string
+  status: AttendanceFormValues["status"]
+  slotStart?: string
+}
+
 export async function createAttendance(
-  values: AttendanceFormValues
+  values: CreateAttendancePayload
 ): Promise<AttendanceRecord> {
   const { data } = await api.post<AttendanceRecord>("/attendance", values)
   return data
 }
 
+export type UpdateAttendancePayload = {
+  courseId: string
+  studentId: string
+  date: string
+  status: string
+  slotStart?: string
+}
+
 export async function updateAttendance(
   id: string,
-  values: { studentId: string; date: string; status: string }
+  values: UpdateAttendancePayload
 ): Promise<AttendanceRecord> {
   const { data } = await api.put<AttendanceRecord>(`/attendance/${id}`, values)
   return data
