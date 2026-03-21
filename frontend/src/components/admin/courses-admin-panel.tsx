@@ -14,6 +14,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { PageIntro } from "@/components/layout/page-intro"
+import { OptionalImageUpload } from "@/components/media/optional-image-upload"
 import { SelectAllVisibleRow } from "@/components/shared/select-all-visible-row"
 import { Button } from "@/components/ui/button"
 import {
@@ -119,6 +120,7 @@ export function CoursesAdminPanel() {
   const [enrollError, setEnrollError] = useState<string | null>(null)
   const [enrollLoading, setEnrollLoading] = useState(false)
   const [studentsLoadLoading, setStudentsLoadLoading] = useState(false)
+  const [courseCoverUrl, setCourseCoverUrl] = useState<string | undefined>()
 
   const load = useCallback(async () => {
     setError(null)
@@ -151,6 +153,7 @@ export function CoursesAdminPanel() {
   function openNewCourseModal() {
     setEditingCourse(null)
     setScheduleDraft(emptyWeeklySchedule())
+    setCourseCoverUrl(undefined)
     form.reset({
       name: "",
       grade: "",
@@ -164,6 +167,7 @@ export function CoursesAdminPanel() {
   function openEditCourseModal(c: Course) {
     setEditingCourse(c)
     setScheduleDraft(cloneWeeklySchedule(c.weeklySchedule))
+    setCourseCoverUrl(c.coverImageUrl?.trim() || undefined)
     form.reset({
       name: c.name,
       grade: c.grade,
@@ -183,6 +187,11 @@ export function CoursesAdminPanel() {
         section: values.section,
         institution: values.institution,
         weeklySchedule: scheduleDraft,
+        ...(editingCourse
+          ? { coverImageUrl: courseCoverUrl?.trim() ?? "" }
+          : {
+              coverImageUrl: courseCoverUrl?.trim() || undefined,
+            }),
       }
       if (editingCourse) {
         const updated = await updateCourse(editingCourse._id, payload)
@@ -435,6 +444,7 @@ export function CoursesAdminPanel() {
           if (!open) {
             setEditingCourse(null)
             setScheduleDraft(emptyWeeklySchedule())
+            setCourseCoverUrl(undefined)
             form.reset({
               name: "",
               grade: "",
@@ -521,6 +531,14 @@ export function CoursesAdminPanel() {
                     <FormMessage />
                   </FormItem>
                 )}
+              />
+              <OptionalImageUpload
+                label="Imagen del curso (opcional)"
+                value={courseCoverUrl}
+                onChange={setCourseCoverUrl}
+                previewName={form.watch("name") || "Curso"}
+                shape="rounded"
+                previewSize="md"
               />
               <div>
                 <p className="mb-2 text-sm font-medium">Horario entre semana</p>

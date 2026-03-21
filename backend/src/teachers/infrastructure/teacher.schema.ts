@@ -13,6 +13,10 @@ export class Teacher {
 
   @Prop({ required: true, trim: true })
   lastName!: string;
+
+  /** Ruta pública /uploads/… opcional */
+  @Prop({ trim: true })
+  photoUrl?: string;
 }
 
 export const TeacherSchema = SchemaFactory.createForClass(Teacher);

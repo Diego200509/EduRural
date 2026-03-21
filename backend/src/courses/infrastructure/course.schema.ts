@@ -60,6 +60,10 @@ export class Course {
     default: [],
   })
   studentIds!: Types.ObjectId[];
+
+  /** Imagen representativa del curso (ruta /uploads/…). */
+  @Prop({ trim: true })
+  coverImageUrl?: string;
 }
 
 export const CourseSchema = SchemaFactory.createForClass(Course);

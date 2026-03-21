@@ -31,7 +31,10 @@ export async function fetchStudentCourses(studentId: string): Promise<Course[]> 
 export async function createStudent(
   values: CreateStudentFormValues
 ): Promise<Student> {
-  const { data } = await api.post<Student>("/students", toPayload(values))
+  const { data } = await api.post<Student>("/students", {
+    ...toPayload(values),
+    photoUrl: values.photoUrl?.trim() || undefined,
+  })
   return data
 }
 
@@ -39,7 +42,10 @@ export async function updateStudent(
   id: string,
   values: CreateStudentFormValues
 ): Promise<Student> {
-  const { data } = await api.put<Student>(`/students/${id}`, toPayload(values))
+  const { data } = await api.put<Student>(`/students/${id}`, {
+    ...toPayload(values),
+    photoUrl: values.photoUrl?.trim() ?? "",
+  })
   return data
 }
 

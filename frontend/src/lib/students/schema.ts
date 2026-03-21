@@ -9,6 +9,7 @@ export const createStudentSchema = z.object({
     .max(32),
   guardianPhone: z.string().max(32),
   community: z.string().max(200),
+  photoUrl: z.string().max(500).optional(),
 })
 
 export type CreateStudentFormValues = z.infer<typeof createStudentSchema>

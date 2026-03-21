@@ -17,6 +17,7 @@ export async function createCourse(payload: {
   section: string
   institution: string
   weeklySchedule?: WeeklySchedule
+  coverImageUrl?: string
 }): Promise<Course> {
   const { data } = await api.post<Course>("/courses", payload)
   return data
@@ -30,6 +31,7 @@ export async function updateCourse(
     section: string
     institution: string
     weeklySchedule: WeeklySchedule
+    coverImageUrl: string
   }>
 ): Promise<Course> {
   const { data } = await api.patch<Course>(`/courses/${id}`, payload)

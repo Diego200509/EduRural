@@ -11,6 +11,7 @@ export async function createTeacher(payload: {
   password: string
   firstName: string
   lastName: string
+  photoUrl?: string
 }): Promise<Teacher> {
   const { data } = await api.post<Teacher>("/teachers", payload)
   return data
@@ -28,6 +29,7 @@ export async function updateTeacher(
     firstName: string
     lastName: string
     password?: string
+    photoUrl?: string
   }
 ): Promise<Teacher> {
   const { data } = await api.patch<Teacher>(`/teachers/${id}`, payload)

@@ -32,6 +32,7 @@ export class StudentsService {
       schoolName: '',
       guardianPhone: this.emptyToUndefined(dto.guardianPhone),
       community: this.emptyToUndefined(dto.community),
+      photoUrl: dto.photoUrl?.trim() || undefined,
     };
     try {
       const created = new this.studentModel(payload);
@@ -96,6 +97,9 @@ export class StudentsService {
       guardianPhone: this.emptyToUndefined(dto.guardianPhone),
       community: this.emptyToUndefined(dto.community),
     };
+    if (dto.photoUrl !== undefined) {
+      payload.photoUrl = dto.photoUrl.trim();
+    }
     try {
       return await this.studentModel
         .findByIdAndUpdate(id, payload, { returnDocument: 'after' })

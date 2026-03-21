@@ -29,6 +29,10 @@ export class Student {
 
   @Prop({ trim: true })
   community?: string;
+
+  /** Ruta pública /uploads/… opcional */
+  @Prop({ trim: true })
+  photoUrl?: string;
 }
 
 export const StudentSchema = SchemaFactory.createForClass(Student);

@@ -37,4 +37,9 @@ export class UpdateCourseDto {
   @ValidateNested()
   @Type(() => WeeklyScheduleDto)
   weeklySchedule?: WeeklyScheduleDto;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  coverImageUrl?: string;
 }

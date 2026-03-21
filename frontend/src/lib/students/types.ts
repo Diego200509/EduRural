@@ -11,6 +11,7 @@ export type Student = {
   schoolName: string
   guardianPhone?: string
   community?: string
+  photoUrl?: string
   createdAt?: string
   updatedAt?: string
 }

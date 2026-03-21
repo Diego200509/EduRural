@@ -33,4 +33,10 @@ export class CreateCourseDto {
   @ValidateNested()
   @Type(() => WeeklyScheduleDto)
   weeklySchedule?: WeeklyScheduleDto;
+
+  /** Ruta devuelta por POST /uploads/image (p. ej. /uploads/uuid.jpg). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  coverImageUrl?: string;
 }

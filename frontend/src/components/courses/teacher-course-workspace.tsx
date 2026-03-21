@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, BookOpen, RefreshCw, School, Users } from "lucide-react"
+import { ArrowLeft, BookOpen, RefreshCw, School } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
@@ -15,15 +15,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { SearchInput } from "@/components/ui/search-input"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { formatApiMessage } from "@/lib/api/errors"
 import { cloneWeeklySchedule } from "@/lib/course-schedule"
 import { fetchCourse } from "@/lib/courses/api"
@@ -49,7 +40,6 @@ export function TeacherCourseWorkspace({ courseId }: Props) {
   const [students, setStudents] = useState<Student[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [search, setSearch] = useState("")
 
   const load = useCallback(async () => {
     setError(null)
@@ -85,17 +75,6 @@ export function TeacherCourseWorkspace({ courseId }: Props) {
     })
   }, [students, idSet])
 
-  const filteredStudents = useMemo(() => {
-    if (!search.trim()) return courseStudents
-    const q = search.toLowerCase().trim()
-    return courseStudents.filter(
-      (s) =>
-        s.firstName.toLowerCase().includes(q) ||
-        s.lastName.toLowerCase().includes(q) ||
-        s.documentId.toLowerCase().includes(q)
-    )
-  }, [courseStudents, search])
-
   const schedule = useMemo(
     () => cloneWeeklySchedule(course?.weeklySchedule),
     [course?.weeklySchedule]
@@ -129,7 +108,7 @@ export function TeacherCourseWorkspace({ courseId }: Props) {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <PageIntro
                 title={course.name}
-                description={`${institutionLabel(course.institution)} · Grupo ${course.grade} · ${course.section}. Aquí ves el horario, la lista del curso y registras asistencia.`}
+                description={`${institutionLabel(course.institution)} · Grupo ${course.grade} · ${course.section}. Consulta el horario y registra la asistencia de tus estudiantes.`}
               />
               <Button
                 variant="outline"
@@ -164,77 +143,6 @@ export function TeacherCourseWorkspace({ courseId }: Props) {
               title="Horario semanal (lunes a viernes)"
               emptyHint="Este curso aún no tiene franjas definidas. Pide al administrador que configure el horario en el curso."
             />
-
-            <Card className="overflow-hidden shadow-md ring-1 ring-border/60">
-              <CardHeader className="border-border/60 flex flex-col gap-4 border-b bg-gradient-to-r from-muted/30 to-transparent sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-3">
-                  <span className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-xl">
-                    <Users className="size-5" />
-                  </span>
-                  <div>
-                    <CardTitle>Estudiantes del curso</CardTitle>
-                    <CardDescription>
-                      {courseStudents.length} matriculado
-                      {courseStudents.length === 1 ? "" : "s"}. Busca por nombre o
-                      cédula.
-                    </CardDescription>
-                  </div>
-                </div>
-                <SearchInput
-                  placeholder="Buscar…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full sm:max-w-xs"
-                  aria-label="Buscar estudiantes del curso"
-                />
-              </CardHeader>
-              <CardContent className="pt-6">
-                {courseStudents.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">
-                    No hay estudiantes asignados a este curso. El administrador
-                    puede matricularlos desde la gestión de cursos.
-                  </p>
-                ) : (
-                  <div className="rounded-xl ring-1 ring-border/60 overflow-hidden">
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-muted/40 hover:bg-muted/40">
-                          <TableHead>Cédula</TableHead>
-                          <TableHead>Nombre</TableHead>
-                          <TableHead className="hidden sm:table-cell">
-                            Tel. tutor
-                          </TableHead>
-                          <TableHead className="hidden md:table-cell">
-                            Comunidad
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {filteredStudents.map((s) => (
-                          <TableRow
-                            key={s._id}
-                            className="transition-colors hover:bg-muted/30"
-                          >
-                            <TableCell className="text-muted-foreground tabular-nums">
-                              {s.documentId}
-                            </TableCell>
-                            <TableCell className="font-medium">
-                              {s.firstName} {s.lastName}
-                            </TableCell>
-                            <TableCell className="text-muted-foreground hidden sm:table-cell">
-                              {s.guardianPhone ?? "—"}
-                            </TableCell>
-                            <TableCell className="text-muted-foreground hidden max-w-[200px] truncate md:table-cell">
-                              {s.community ?? "—"}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
 
             <TeacherCourseAttendanceSection
               courseId={courseId}

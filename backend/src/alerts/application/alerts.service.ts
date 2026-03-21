@@ -39,6 +39,9 @@ export interface AtRiskStudentResponse {
     section: string;
     schoolName: string;
     courseIds: string[];
+    /** Teléfono del tutor si está en la ficha (acción rápida en UI) */
+    guardianPhone?: string;
+    photoUrl?: string;
   };
   riskLevel: RiskLevel;
   reasons: string[];
@@ -137,6 +140,8 @@ export class AlertsService {
           section: s.section,
           schoolName: s.schoolName,
           courseIds: courseMap.get(sid) ?? [],
+          guardianPhone: s.guardianPhone?.trim() || undefined,
+          photoUrl: s.photoUrl?.trim() || undefined,
         },
         riskLevel: evalResult.level,
         reasons: evalResult.reasons,

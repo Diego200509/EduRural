@@ -20,6 +20,10 @@ export class User {
 
   @Prop({ required: true, trim: true })
   lastName!: string;
+
+  /** Ruta pública servida bajo /uploads/… (foto de perfil opcional, p. ej. admin). */
+  @Prop({ trim: true })
+  photoUrl?: string;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

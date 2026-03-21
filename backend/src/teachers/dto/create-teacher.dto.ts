@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class CreateTeacherDto {
   @IsEmail({}, { message: 'Correo inválido' })
@@ -18,4 +18,9 @@ export class CreateTeacherDto {
   @MinLength(1)
   @MaxLength(120)
   lastName!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  photoUrl?: string;
 }

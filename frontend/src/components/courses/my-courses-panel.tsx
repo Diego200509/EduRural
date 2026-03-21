@@ -18,10 +18,48 @@ import { formatApiMessage } from "@/lib/api/errors"
 import { fetchCourses } from "@/lib/courses/api"
 import type { Course, TeacherRef } from "@/lib/courses/types"
 import { institutionLabel } from "@/lib/institutions"
+import { publicAssetUrl } from "@/lib/media/public-asset-url"
+import { cn } from "@/lib/utils"
 
 function teacherName(t: TeacherRef | string): string {
   if (typeof t === "string") return t
   return `${t.firstName} ${t.lastName}`
+}
+
+function CourseCardCoverImage({
+  coverImageUrl,
+}: {
+  coverImageUrl: string | undefined
+}) {
+  const src = publicAssetUrl(coverImageUrl?.trim() || undefined)
+  return (
+    <div className="relative h-full min-h-[11rem] w-full sm:min-h-[220px]">
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : (
+        <div className="bg-primary/10 text-primary absolute inset-0 flex items-center justify-center">
+          <BookOpen className="size-12 opacity-75 sm:size-14" aria-hidden />
+        </div>
+      )}
+      {/* Móvil: fundido superior hacia el texto de arriba */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-20 bg-gradient-to-b from-card to-transparent sm:hidden"
+        aria-hidden
+      />
+      {/* Escritorio: desvanecido desde la izquierda (hacia la zona de texto) */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-0 z-[1] hidden bg-gradient-to-r sm:block",
+          "from-card from-0% via-card/50 via-[22%] to-transparent to-[68%]"
+        )}
+        aria-hidden
+      />
+    </div>
+  )
 }
 
 export function MyCoursesPanel() {
@@ -104,41 +142,46 @@ export function MyCoursesPanel() {
           {courses.map((c) => (
             <Card
               key={c._id}
-              className="border-border/80 shadow-sm ring-1 ring-border/50 transition-shadow hover:shadow-md"
+              className="border-border/80 overflow-hidden shadow-sm ring-1 ring-border/50 transition-shadow hover:shadow-md"
             >
-              <CardHeader className="flex flex-row items-start gap-3 space-y-0">
-                <span className="bg-primary/12 text-primary flex size-11 shrink-0 items-center justify-center rounded-xl">
-                  <BookOpen className="size-5" />
-                </span>
-                <div className="min-w-0">
-                  <CardTitle className="text-lg leading-tight">{c.name}</CardTitle>
-                  <CardDescription className="mt-1 flex items-center gap-1.5">
-                    <School className="size-3.5 shrink-0" />
-                    {institutionLabel(c.institution)}
-                  </CardDescription>
+              <div className="flex min-h-[220px] flex-col sm:flex-row sm:items-stretch">
+                <div className="bg-card relative z-[2] flex min-w-0 w-full flex-col p-6 sm:basis-[40%] sm:flex-shrink-0 sm:py-6 sm:pr-3 sm:pl-6">
+                  <div className="space-y-0">
+                    <CardTitle className="text-lg leading-tight">{c.name}</CardTitle>
+                    <CardDescription className="mt-1 flex items-center gap-1.5">
+                      <School className="size-3.5 shrink-0" />
+                      {institutionLabel(c.institution)}
+                    </CardDescription>
+                  </div>
+                  <div className="text-muted-foreground mt-4 space-y-2 text-sm">
+                    <p>
+                      <span className="text-foreground font-medium">Grupo:</span>{" "}
+                      {c.grade} · {c.section}
+                    </p>
+                    {(c.teacherIds?.length ?? 0) > 0 ? (
+                      <p>
+                        <span className="text-foreground font-medium">
+                          Co-docentes:
+                        </span>{" "}
+                        {(c.teacherIds as (TeacherRef | string)[])
+                          .map((t) => teacherName(t))
+                          .join(", ")}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-5 w-fit max-w-full shrink-0 sm:mt-auto"
+                    asChild
+                  >
+                    <Link href={`/mis-cursos/${c._id}`}>Abrir curso</Link>
+                  </Button>
                 </div>
-              </CardHeader>
-              <CardContent className="text-muted-foreground space-y-2 text-sm">
-                <p>
-                  <span className="text-foreground font-medium">Grupo:</span>{" "}
-                  {c.grade} · {c.section}
-                </p>
-                {(c.teacherIds?.length ?? 0) > 0 ? (
-                  <p>
-                    <span className="text-foreground font-medium">
-                      Co-docentes:
-                    </span>{" "}
-                    {(c.teacherIds as (TeacherRef | string)[])
-                      .map((t) => teacherName(t))
-                      .join(", ")}
-                  </p>
-                ) : null}
-                <Button variant="secondary" size="sm" className="mt-2" asChild>
-                  <Link href={`/mis-cursos/${c._id}`}>
-                    Abrir curso (estudiantes y asistencia)
-                  </Link>
-                </Button>
-              </CardContent>
+                <div className="relative -mt-px min-h-[11rem] w-full min-w-0 flex-1 self-stretch sm:-ml-12 sm:mt-0 sm:min-h-[220px] md:-ml-16">
+                  <CourseCardCoverImage coverImageUrl={c.coverImageUrl} />
+                </div>
+              </div>
             </Card>
           ))}
         </div>

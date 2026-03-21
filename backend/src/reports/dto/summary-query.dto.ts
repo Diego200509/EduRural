@@ -1,9 +1,15 @@
-import { IsOptional, Matches } from 'class-validator';
+import { IsNotEmpty, Matches } from 'class-validator';
 
 export class SummaryQueryDto {
-  @IsOptional()
+  @IsNotEmpty({ message: 'dateFrom es obligatorio' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: 'date debe ser YYYY-MM-DD',
+    message: 'dateFrom debe ser YYYY-MM-DD',
   })
-  date?: string;
+  dateFrom!: string;
+
+  @IsNotEmpty({ message: 'dateTo es obligatorio' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'dateTo debe ser YYYY-MM-DD',
+  })
+  dateTo!: string;
 }

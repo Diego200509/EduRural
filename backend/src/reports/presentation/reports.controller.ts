@@ -16,6 +16,6 @@ export class ReportsController {
   @Get('summary')
   @Roles(UserRole.ADMIN, UserRole.TEACHER)
   summary(@CurrentUser() user: AuthUser, @Query() query: SummaryQueryDto) {
-    return this.reportsService.getSummary(user, query.date);
+    return this.reportsService.getSummary(user, query.dateFrom, query.dateTo);
   }
 }

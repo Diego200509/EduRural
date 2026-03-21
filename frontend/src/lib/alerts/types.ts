@@ -10,6 +10,8 @@ export type AtRiskStudent = {
     section: string
     schoolName: string
     courseIds: string[]
+    guardianPhone?: string
+    photoUrl?: string
   }
   riskLevel: RiskLevel
   reasons: string[]

@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { TeachersService } from '../teachers/application/teachers.service';
 import { UserRole } from '../users/domain/user-role';
@@ -32,17 +32,23 @@ export class AuthService {
 
     const accessToken = await this.jwtService.signAsync(payload);
 
+    const publicUser = this.usersService.toPublic(user);
     let teacherId: string | undefined;
+    let photoUrl = publicUser.photoUrl;
     if (user.role === UserRole.TEACHER) {
       const teacher = await this.teachersService.findByUserId(String(user._id));
-      teacherId = teacher ? String(teacher._id) : undefined;
+      if (teacher) {
+        teacherId = String(teacher._id);
+        if (teacher.photoUrl?.trim()) photoUrl = teacher.photoUrl.trim();
+      }
     }
 
     return {
       accessToken,
       user: {
-        ...this.usersService.toPublic(user),
+        ...publicUser,
         teacherId,
+        photoUrl,
       },
     };
   }
@@ -50,14 +56,38 @@ export class AuthService {
   async me(userId: string) {
     const user = await this.usersService.findById(userId);
     if (!user) throw new UnauthorizedException();
+    const publicUser = this.usersService.toPublic(user);
     let teacherId: string | undefined;
+    let photoUrl = publicUser.photoUrl;
     if (user.role === UserRole.TEACHER) {
       const teacher = await this.teachersService.findByUserId(String(user._id));
-      teacherId = teacher ? String(teacher._id) : undefined;
+      if (teacher) {
+        teacherId = String(teacher._id);
+        if (teacher.photoUrl?.trim()) photoUrl = teacher.photoUrl.trim();
+      }
     }
     return {
-      ...this.usersService.toPublic(user),
+      ...publicUser,
       teacherId,
+      photoUrl,
     };
+  }
+
+  async patchMyPhoto(userId: string, photoUrlRaw: string) {
+    const user = await this.usersService.findById(userId);
+    if (!user) throw new UnauthorizedException();
+    const value = photoUrlRaw.trim();
+
+    if (user.role === UserRole.TEACHER) {
+      const teacher = await this.teachersService.findByUserId(String(user._id));
+      if (!teacher) throw new NotFoundException('Perfil de docente no encontrado');
+      teacher.photoUrl = value;
+      await teacher.save();
+    } else {
+      user.photoUrl = value;
+      await user.save();
+    }
+
+    return this.me(userId);
   }
 }

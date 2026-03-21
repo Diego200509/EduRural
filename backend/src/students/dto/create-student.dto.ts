@@ -25,4 +25,9 @@ export class CreateStudentDto {
   @IsString()
   @MaxLength(200)
   community?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  photoUrl?: string;
 }

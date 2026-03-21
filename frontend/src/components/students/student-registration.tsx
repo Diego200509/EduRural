@@ -11,9 +11,11 @@ import {
   Users,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useForm } from "react-hook-form"
+import { Controller, useForm } from "react-hook-form"
 
 import { PageIntro } from "@/components/layout/page-intro"
+import { EntityAvatar } from "@/components/media/entity-avatar"
+import { OptionalImageUpload } from "@/components/media/optional-image-upload"
 import { ActionMenu } from "@/components/shared/action-menu"
 import { FormSection } from "@/components/shared/form-section"
 import {
@@ -92,6 +94,7 @@ const defaultValues: CreateStudentFormValues = {
   documentId: "",
   guardianPhone: "",
   community: "",
+  photoUrl: undefined,
 }
 
 export function StudentRegistration() {
@@ -379,6 +382,7 @@ export function StudentRegistration() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="w-12" />
                       <TableHead>Cédula</TableHead>
                       <TableHead>Nombre</TableHead>
                       <TableHead className="tabular-nums">Cursos</TableHead>
@@ -409,6 +413,13 @@ export function StudentRegistration() {
                         key={s._id}
                         className="transition-colors hover:bg-muted/30"
                       >
+                        <TableCell className="w-12 py-2 pr-0 pl-3">
+                          <EntityAvatar
+                            imageUrl={s.photoUrl}
+                            name={`${s.firstName} ${s.lastName}`}
+                            size="xs"
+                          />
+                        </TableCell>
                         <TableCell className="text-muted-foreground tabular-nums">
                           {s.documentId}
                         </TableCell>
@@ -621,6 +632,16 @@ function ViewStudentContent({ student }: { student: Student }) {
         )}
       </FormSection>
       <FormSection title="Datos personales" icon={User}>
+        <div className="mb-4 flex items-center gap-3">
+          <EntityAvatar
+            imageUrl={student.photoUrl}
+            name={`${student.firstName} ${student.lastName}`}
+            size="lg"
+          />
+          <p className="text-muted-foreground text-xs">
+            Foto opcional; se muestra en listados y asistencia.
+          </p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <p className="text-muted-foreground text-xs">Cédula</p>
@@ -706,6 +727,19 @@ function StudentFormFields({
             )}
           />
         </div>
+        <Controller
+          control={form.control}
+          name="photoUrl"
+          render={({ field }) => (
+            <OptionalImageUpload
+              label="Foto del estudiante (opcional)"
+              value={field.value}
+              onChange={field.onChange}
+              previewName={`${form.watch("firstName")} ${form.watch("lastName")}`.trim() || "Estudiante"}
+              className="pt-2"
+            />
+          )}
+        />
       </FormSection>
       <FormSection
         title="Contacto (opcional)"

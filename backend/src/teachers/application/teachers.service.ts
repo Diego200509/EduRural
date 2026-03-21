@@ -37,6 +37,7 @@ export class TeachersService {
       userId: user._id,
       firstName: dto.firstName.trim(),
       lastName: dto.lastName.trim(),
+      photoUrl: dto.photoUrl?.trim() || undefined,
     });
     return teacher.save();
   }
@@ -93,6 +94,9 @@ export class TeachersService {
     });
     teacher.firstName = dto.firstName.trim();
     teacher.lastName = dto.lastName.trim();
+    if (dto.photoUrl !== undefined) {
+      teacher.photoUrl = dto.photoUrl.trim();
+    }
     await teacher.save();
     const populated = await this.teacherModel
       .findById(teacher._id)

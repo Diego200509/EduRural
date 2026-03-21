@@ -7,6 +7,8 @@ export type AuthUser = {
   firstName: string
   lastName: string
   teacherId?: string
+  /** Foto de perfil (`/uploads/…`): docente desde Teacher; admin desde User */
+  photoUrl?: string
 }
 
 export type LoginResponse = {

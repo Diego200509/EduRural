@@ -13,6 +13,7 @@ import { CoursesModule } from './courses/courses.module';
 import { ReportsModule } from './reports/reports.module';
 import { StudentsModule } from './students/students.module';
 import { TeachersModule } from './teachers/teachers.module';
+import { UploadsModule } from './uploads/uploads.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -37,6 +38,7 @@ import { UsersModule } from './users/users.module';
     AttendanceModule,
     AlertsModule,
     ReportsModule,
+    UploadsModule,
   ],
   controllers: [AppController],
   providers: [

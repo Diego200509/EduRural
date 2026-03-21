@@ -16,3 +16,8 @@ export async function fetchMe(): Promise<AuthUser> {
   const { data } = await api.get<AuthUser>("/auth/me")
   return data
 }
+
+export async function patchMyPhoto(photoUrl: string): Promise<AuthUser> {
+  const { data } = await api.patch<AuthUser>("/auth/me", { photoUrl })
+  return data
+}

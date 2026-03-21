@@ -2,6 +2,7 @@ export type TeacherRef = {
   _id: string
   firstName: string
   lastName: string
+  photoUrl?: string
 }
 
 export type TimeSlot = { start: string; end: string }
@@ -20,4 +21,6 @@ export type Course = {
   teacherIds: TeacherRef[] | string[]
   /** IDs de estudiantes matriculados en este curso */
   studentIds?: string[]
+  /** Imagen del curso (`/uploads/…`) */
+  coverImageUrl?: string
 }

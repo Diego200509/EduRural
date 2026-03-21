@@ -1,10 +1,13 @@
 "use client"
 
-import { GraduationCap, Loader2, LogOut, Menu, UserRound } from "lucide-react"
+import { GraduationCap, Loader2, LogOut, Menu } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 
+import { EntityAvatar } from "@/components/media/entity-avatar"
+import { OptionalImageUpload } from "@/components/media/optional-image-upload"
+import { NotificationBell } from "@/components/notifications/notification-bell"
 import { useAuth } from "@/components/providers/auth-provider"
 import { Button } from "@/components/ui/button"
 import {
@@ -60,7 +63,7 @@ function navItemsForUser(
 export function SiteHeader() {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, loading, logout } = useAuth()
+  const { user, loading, logout, updateMyPhoto } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   const nav = useMemo(() => navItemsForUser(user?.role), [user?.role])
 
@@ -117,7 +120,11 @@ export function SiteHeader() {
           )}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
+          {loading ? null : user &&
+          (user.role === "admin" || user.role === "teacher") ? (
+            <NotificationBell enabled />
+          ) : null}
           {loading ? null : user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -126,7 +133,12 @@ export function SiteHeader() {
                   size="sm"
                   className="border-border/80 hidden gap-2 md:inline-flex"
                 >
-                  <UserRound className="size-4" />
+                  <EntityAvatar
+                    imageUrl={user.photoUrl}
+                    name={`${user.firstName} ${user.lastName}`}
+                    size="xs"
+                    className="ring-0"
+                  />
                   <span className="max-w-[140px] truncate">
                     {user.firstName}
                   </span>
@@ -135,12 +147,26 @@ export function SiteHeader() {
                   </span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" className="w-[min(100vw-2rem,17rem)]">
                 <div className="px-2 py-1.5">
                   <p className="text-sm font-medium">{user.email}</p>
                   <p className="text-muted-foreground text-xs">
                     {user.firstName} {user.lastName}
                   </p>
+                </div>
+                <div
+                  className="border-border/60 border-t px-2 py-2"
+                  onPointerDown={(e) => e.preventDefault()}
+                >
+                  <OptionalImageUpload
+                    label="Tu foto (opcional)"
+                    value={user.photoUrl?.trim() || undefined}
+                    onChange={(path) => {
+                      void updateMyPhoto(path?.trim() ?? "")
+                    }}
+                    previewName={`${user.firstName} ${user.lastName}`}
+                    previewSize="sm"
+                  />
                 </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={handleLogout}>

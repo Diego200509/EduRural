@@ -3,10 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { RefreshCw, UserPlus, Users } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
-import { useForm } from "react-hook-form"
+import { Controller, useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { PageIntro } from "@/components/layout/page-intro"
+import { EntityAvatar } from "@/components/media/entity-avatar"
+import { OptionalImageUpload } from "@/components/media/optional-image-upload"
 import { ActionMenu } from "@/components/shared/action-menu"
 import {
   AlertDialog,
@@ -65,6 +67,7 @@ const createTeacherSchema = z.object({
   password: z.string().min(6, "Mínimo 6 caracteres"),
   firstName: z.string().min(1, "Nombre obligatorio"),
   lastName: z.string().min(1, "Apellido obligatorio"),
+  photoUrl: z.string().max(500).optional(),
 })
 
 const editTeacherSchema = z.object({
@@ -74,6 +77,7 @@ const editTeacherSchema = z.object({
   password: z
     .string()
     .refine((v) => v === "" || v.length >= 6, "Mínimo 6 caracteres si cambias la contraseña"),
+  photoUrl: z.string().max(500).optional(),
 })
 
 type CreateTeacherForm = z.infer<typeof createTeacherSchema>
@@ -120,6 +124,7 @@ export function TeachersAdminPanel() {
       password: "",
       firstName: "",
       lastName: "",
+      photoUrl: undefined,
     },
   })
 
@@ -130,6 +135,7 @@ export function TeachersAdminPanel() {
       firstName: "",
       lastName: "",
       password: "",
+      photoUrl: undefined,
     },
   })
 
@@ -144,12 +150,14 @@ export function TeachersAdminPanel() {
         password: "",
         firstName: "",
         lastName: "",
+        photoUrl: undefined,
       })
       editForm.reset({
         email: "",
         firstName: "",
         lastName: "",
         password: "",
+        photoUrl: undefined,
       })
     }
   }
@@ -162,6 +170,7 @@ export function TeachersAdminPanel() {
       password: "",
       firstName: "",
       lastName: "",
+      photoUrl: undefined,
     })
     setPanelDialog("create")
   }
@@ -188,6 +197,7 @@ export function TeachersAdminPanel() {
         firstName: fresh.firstName,
         lastName: fresh.lastName,
         password: "",
+        photoUrl: fresh.photoUrl?.trim() || undefined,
       })
       setPanelDialog("edit")
     } catch (e) {
@@ -198,7 +208,10 @@ export function TeachersAdminPanel() {
   async function onCreateSubmit(values: CreateTeacherForm) {
     setCreateError(null)
     try {
-      const created = await createTeacher(values)
+      const created = await createTeacher({
+        ...values,
+        photoUrl: values.photoUrl?.trim() || undefined,
+      })
       setTeachers((prev) => [created, ...prev])
       createForm.reset()
       setPanelDialog(null)
@@ -216,6 +229,7 @@ export function TeachersAdminPanel() {
         email: values.email,
         firstName: values.firstName,
         lastName: values.lastName,
+        photoUrl: values.photoUrl?.trim() ?? "",
         ...(values.password.trim()
           ? { password: values.password.trim() }
           : {}),
@@ -312,7 +326,16 @@ export function TeachersAdminPanel() {
                   {teachers.map((t) => (
                     <TableRow key={t._id}>
                       <TableCell className="font-medium">
-                        {t.firstName} {t.lastName}
+                        <div className="flex items-center gap-2">
+                          <EntityAvatar
+                            imageUrl={t.photoUrl}
+                            name={`${t.firstName} ${t.lastName}`}
+                            size="sm"
+                          />
+                          <span>
+                            {t.firstName} {t.lastName}
+                          </span>
+                        </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         {teacherEmail(t) || "—"}
@@ -409,6 +432,18 @@ export function TeachersAdminPanel() {
                       </FormItem>
                     )}
                   />
+                  <Controller
+                    control={createForm.control}
+                    name="photoUrl"
+                    render={({ field }) => (
+                      <OptionalImageUpload
+                        label="Foto de perfil (opcional)"
+                        value={field.value}
+                        onChange={field.onChange}
+                        previewName={`${createForm.watch("firstName")} ${createForm.watch("lastName")}`.trim() || "Docente"}
+                      />
+                    )}
+                  />
                   {createError ? (
                     <p className="text-destructive text-sm" role="alert">
                       {createError}
@@ -445,11 +480,18 @@ export function TeachersAdminPanel() {
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-3 py-2 text-sm">
-                <div>
-                  <p className="text-muted-foreground text-xs">Nombre</p>
-                  <p className="font-medium">
-                    {activeTeacher.firstName} {activeTeacher.lastName}
-                  </p>
+                <div className="flex items-center gap-3">
+                  <EntityAvatar
+                    imageUrl={activeTeacher.photoUrl}
+                    name={`${activeTeacher.firstName} ${activeTeacher.lastName}`}
+                    size="md"
+                  />
+                  <div>
+                    <p className="text-muted-foreground text-xs">Nombre</p>
+                    <p className="font-medium">
+                      {activeTeacher.firstName} {activeTeacher.lastName}
+                    </p>
+                  </div>
                 </div>
                 <div>
                   <p className="text-muted-foreground text-xs">Correo</p>
@@ -554,6 +596,18 @@ export function TeachersAdminPanel() {
                         </FormControl>
                         <FormMessage />
                       </FormItem>
+                    )}
+                  />
+                  <Controller
+                    control={editForm.control}
+                    name="photoUrl"
+                    render={({ field }) => (
+                      <OptionalImageUpload
+                        label="Foto de perfil (opcional)"
+                        value={field.value}
+                        onChange={field.onChange}
+                        previewName={`${editForm.watch("firstName")} ${editForm.watch("lastName")}`.trim() || "Docente"}
+                      />
                     )}
                   />
                   {editError ? (

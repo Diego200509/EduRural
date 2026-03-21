@@ -70,6 +70,7 @@ export class CoursesService {
       weeklySchedule: this.normalizeWeekly(dto.weeklySchedule),
       teacherIds: [],
       studentIds: [],
+      coverImageUrl: dto.coverImageUrl?.trim() || undefined,
     });
     return doc.save();
   }
@@ -83,6 +84,9 @@ export class CoursesService {
     if (dto.weeklySchedule !== undefined) {
       course.weeklySchedule = this.normalizeWeekly(dto.weeklySchedule);
     }
+    if (dto.coverImageUrl !== undefined) {
+      course.coverImageUrl = dto.coverImageUrl.trim();
+    }
     await course.save();
     return this.requireById(id);
   }
@@ -90,7 +94,7 @@ export class CoursesService {
   async findAll(): Promise<CourseDocument[]> {
     return this.courseModel
       .find()
-      .populate('teacherIds', 'firstName lastName')
+      .populate('teacherIds', 'firstName lastName photoUrl')
       .sort({ grade: 1, section: 1, name: 1 })
       .exec();
   }
@@ -99,7 +103,7 @@ export class CoursesService {
     const tid = new Types.ObjectId(teacherId);
     return this.courseModel
       .find({ teacherIds: tid })
-      .populate('teacherIds', 'firstName lastName')
+      .populate('teacherIds', 'firstName lastName photoUrl')
       .sort({ grade: 1, section: 1, name: 1 })
       .exec();
   }
@@ -107,7 +111,7 @@ export class CoursesService {
   async findById(id: string): Promise<CourseDocument | null> {
     return this.courseModel
       .findById(id)
-      .populate('teacherIds', 'firstName lastName')
+      .populate('teacherIds', 'firstName lastName photoUrl')
       .exec();
   }
 

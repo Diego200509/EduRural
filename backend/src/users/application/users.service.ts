@@ -64,6 +64,7 @@ export class UsersService {
       role: user.role,
       firstName: user.firstName,
       lastName: user.lastName,
+      photoUrl: user.photoUrl?.trim() || undefined,
     };
   }
 
