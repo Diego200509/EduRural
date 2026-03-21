@@ -1,13 +1,27 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
-import { BookOpen, RefreshCw, UserCog } from "lucide-react"
-import { useCallback, useEffect, useState } from "react"
+import {
+  BookOpen,
+  MoreHorizontal,
+  Pencil,
+  RefreshCw,
+  UserCog,
+  Users,
+} from "lucide-react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { PageIntro } from "@/components/layout/page-intro"
+import { SelectAllVisibleRow } from "@/components/shared/select-all-visible-row"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Card,
   CardContent,
@@ -18,6 +32,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -30,7 +45,11 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
+import { WeeklyScheduleEditor } from "@/components/courses/weekly-schedule-editor"
+import { WeeklySchedulePreview } from "@/components/courses/weekly-schedule-preview"
 import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
+import { SearchInput } from "@/components/ui/search-input"
 import {
   Table,
   TableBody,
@@ -40,20 +59,35 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatApiMessage } from "@/lib/api/errors"
+import { cloneWeeklySchedule, emptyWeeklySchedule } from "@/lib/course-schedule"
 import {
+  assignStudentsToCourse,
   assignTeachersToCourse,
   createCourse,
   fetchCourses,
+  updateCourse,
 } from "@/lib/courses/api"
-import type { Course, TeacherRef } from "@/lib/courses/types"
+import type { Course, TeacherRef, WeeklySchedule } from "@/lib/courses/types"
+import {
+  DEFAULT_SCHOOL_INSTITUTION,
+  SCHOOL_INSTITUTIONS,
+  institutionLabel,
+} from "@/lib/institutions"
 import { fetchTeachers } from "@/lib/teachers/api"
 import type { Teacher } from "@/lib/teachers/types"
+import { fetchStudents } from "@/lib/students/api"
+import type { Student } from "@/lib/students/types"
 
 const courseSchema = z.object({
   name: z.string().min(1, "Nombre del curso"),
   grade: z.string().min(1, "Grado"),
   section: z.string().min(1, "Paralelo"),
-  schoolName: z.string().min(1, "Institución"),
+  institution: z
+    .string()
+    .refine(
+      (v) => (SCHOOL_INSTITUTIONS as readonly string[]).includes(v),
+      "Elige una institución"
+    ),
 })
 
 type CourseForm = z.infer<typeof courseSchema>
@@ -68,12 +102,23 @@ export function CoursesAdminPanel() {
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [createOpen, setCreateOpen] = useState(false)
+  const [courseModalOpen, setCourseModalOpen] = useState(false)
+  const [editingCourse, setEditingCourse] = useState<Course | null>(null)
+  const [scheduleDraft, setScheduleDraft] = useState<WeeklySchedule>(() =>
+    emptyWeeklySchedule()
+  )
   const [assignCourse, setAssignCourse] = useState<Course | null>(null)
   const [selectedTeacherIds, setSelectedTeacherIds] = useState<string[]>([])
   const [createError, setCreateError] = useState<string | null>(null)
   const [assignError, setAssignError] = useState<string | null>(null)
   const [assignLoading, setAssignLoading] = useState(false)
+  const [enrollCourse, setEnrollCourse] = useState<Course | null>(null)
+  const [allStudents, setAllStudents] = useState<Student[]>([])
+  const [enrollSearch, setEnrollSearch] = useState("")
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([])
+  const [enrollError, setEnrollError] = useState<string | null>(null)
+  const [enrollLoading, setEnrollLoading] = useState(false)
+  const [studentsLoadLoading, setStudentsLoadLoading] = useState(false)
 
   const load = useCallback(async () => {
     setError(null)
@@ -99,17 +144,59 @@ export function CoursesAdminPanel() {
       name: "",
       grade: "",
       section: "",
-      schoolName: "",
+      institution: DEFAULT_SCHOOL_INSTITUTION,
     },
   })
 
-  async function onCreate(values: CourseForm) {
+  function openNewCourseModal() {
+    setEditingCourse(null)
+    setScheduleDraft(emptyWeeklySchedule())
+    form.reset({
+      name: "",
+      grade: "",
+      section: "",
+      institution: DEFAULT_SCHOOL_INSTITUTION,
+    })
+    setCreateError(null)
+    setCourseModalOpen(true)
+  }
+
+  function openEditCourseModal(c: Course) {
+    setEditingCourse(c)
+    setScheduleDraft(cloneWeeklySchedule(c.weeklySchedule))
+    form.reset({
+      name: c.name,
+      grade: c.grade,
+      section: c.section,
+      institution: c.institution || DEFAULT_SCHOOL_INSTITUTION,
+    })
+    setCreateError(null)
+    setCourseModalOpen(true)
+  }
+
+  async function onSaveCourse(values: CourseForm) {
     setCreateError(null)
     try {
-      const created = await createCourse(values)
-      setCourses((prev) => [created, ...prev])
+      const payload = {
+        name: values.name,
+        grade: values.grade,
+        section: values.section,
+        institution: values.institution,
+        weeklySchedule: scheduleDraft,
+      }
+      if (editingCourse) {
+        const updated = await updateCourse(editingCourse._id, payload)
+        setCourses((prev) =>
+          prev.map((c) => (c._id === updated._id ? updated : c))
+        )
+      } else {
+        const created = await createCourse(payload)
+        setCourses((prev) => [created, ...prev])
+      }
       form.reset()
-      setCreateOpen(false)
+      setScheduleDraft(emptyWeeklySchedule())
+      setEditingCourse(null)
+      setCourseModalOpen(false)
     } catch (e) {
       setCreateError(formatApiMessage(e))
     }
@@ -128,6 +215,81 @@ export function CoursesAdminPanel() {
     setSelectedTeacherIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     )
+  }
+
+  async function openEnroll(c: Course) {
+    setEnrollCourse(c)
+    setEnrollSearch("")
+    setEnrollError(null)
+    const ids = (c.studentIds ?? []).map(String)
+    setSelectedStudentIds(ids)
+    setStudentsLoadLoading(true)
+    try {
+      const list = await fetchStudents()
+      setAllStudents(list)
+    } catch {
+      setAllStudents([])
+      setEnrollError("No se pudo cargar el listado de estudiantes")
+    } finally {
+      setStudentsLoadLoading(false)
+    }
+  }
+
+  function toggleStudentEnrollment(id: string) {
+    setSelectedStudentIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    )
+  }
+
+  const filteredStudentsForEnroll = useMemo(() => {
+    const q = enrollSearch.trim().toLowerCase()
+    if (!q) return allStudents
+    return allStudents.filter(
+      (s) =>
+        s.documentId.toLowerCase().includes(q) ||
+        s.firstName.toLowerCase().includes(q) ||
+        s.lastName.toLowerCase().includes(q)
+    )
+  }, [allStudents, enrollSearch])
+
+  const enrollVisibleIds = useMemo(
+    () => filteredStudentsForEnroll.map((s) => String(s._id)),
+    [filteredStudentsForEnroll]
+  )
+
+  function toggleEnrollSelectAllVisible() {
+    const allOn =
+      enrollVisibleIds.length > 0 &&
+      enrollVisibleIds.every((id) => selectedStudentIds.includes(id))
+    if (allOn) {
+      setSelectedStudentIds((prev) =>
+        prev.filter((id) => !enrollVisibleIds.includes(id))
+      )
+    } else {
+      setSelectedStudentIds((prev) => [
+        ...new Set([...prev, ...enrollVisibleIds]),
+      ])
+    }
+  }
+
+  async function saveEnroll() {
+    if (!enrollCourse) return
+    setEnrollLoading(true)
+    setEnrollError(null)
+    try {
+      const updated = await assignStudentsToCourse(
+        enrollCourse._id,
+        selectedStudentIds
+      )
+      setCourses((prev) =>
+        prev.map((c) => (c._id === updated._id ? updated : c))
+      )
+      setEnrollCourse(null)
+    } catch (e) {
+      setEnrollError(formatApiMessage(e))
+    } finally {
+      setEnrollLoading(false)
+    }
   }
 
   async function saveAssign() {
@@ -155,7 +317,7 @@ export function CoursesAdminPanel() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <PageIntro
           title="Cursos"
-          description="Crea cursos por grado y paralelo, y asigna uno o varios docentes a cada uno. Los estudiantes se vinculan a un curso al registrarlos."
+          description="Crea cursos por grado y paralelo, asigna docentes y matricula estudiantes en cada curso. Un estudiante puede pertenecer a varios cursos."
         />
         <div className="flex flex-wrap gap-2">
           <Button
@@ -167,7 +329,7 @@ export function CoursesAdminPanel() {
             <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} />
             Actualizar
           </Button>
-          <Button className="gap-2 shadow-md" onClick={() => setCreateOpen(true)}>
+          <Button className="gap-2 shadow-md" onClick={openNewCourseModal}>
             <BookOpen className="size-5" />
             Nuevo curso
           </Button>
@@ -178,7 +340,7 @@ export function CoursesAdminPanel() {
         <CardHeader className="border-border/60 border-b bg-muted/20">
           <CardTitle>Cursos</CardTitle>
           <CardDescription>
-            Asignación de docentes y datos de cada grupo.
+            Docentes, matrícula de estudiantes y datos de cada grupo.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-6">
@@ -199,7 +361,10 @@ export function CoursesAdminPanel() {
                     <TableHead>Grado · Paralelo</TableHead>
                     <TableHead>Institución</TableHead>
                     <TableHead>Docentes</TableHead>
-                    <TableHead className="w-[120px]" />
+                    <TableHead className="text-center">Estudiantes</TableHead>
+                    <TableHead className="w-12 text-right">
+                      <span className="sr-only">Acciones</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -210,7 +375,7 @@ export function CoursesAdminPanel() {
                         {c.grade} · {c.section}
                       </TableCell>
                       <TableCell className="max-w-[200px] truncate">
-                        {c.schoolName}
+                        {institutionLabel(c.institution)}
                       </TableCell>
                       <TableCell className="text-muted-foreground max-w-[220px] text-sm">
                         {(c.teacherIds ?? []).length
@@ -219,16 +384,40 @@ export function CoursesAdminPanel() {
                               .join(", ")
                           : "Sin asignar"}
                       </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="gap-1"
-                          onClick={() => openAssign(c)}
-                        >
-                          <UserCog className="size-4" />
-                          Docentes
-                        </Button>
+                      <TableCell className="text-center tabular-nums">
+                        {(c.studentIds ?? []).length}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="h-8 w-8 shrink-0"
+                              aria-label={`Acciones: ${c.name}`}
+                            >
+                              <MoreHorizontal className="size-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem
+                              onClick={() => openEditCourseModal(c)}
+                            >
+                              <Pencil className="mr-2 size-4" />
+                              Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => void openEnroll(c)}
+                            >
+                              <Users className="mr-2 size-4" />
+                              Matricular
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openAssign(c)}>
+                              <UserCog className="mr-2 size-4" />
+                              Docentes
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -239,16 +428,40 @@ export function CoursesAdminPanel() {
         </CardContent>
       </Card>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Nuevo curso</DialogTitle>
+      <Dialog
+        open={courseModalOpen}
+        onOpenChange={(open) => {
+          setCourseModalOpen(open)
+          if (!open) {
+            setEditingCourse(null)
+            setScheduleDraft(emptyWeeklySchedule())
+            form.reset({
+              name: "",
+              grade: "",
+              section: "",
+              institution: DEFAULT_SCHOOL_INSTITUTION,
+            })
+            setCreateError(null)
+          }
+        }}
+      >
+        <DialogContent className="flex max-h-[min(92dvh,880px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg md:max-w-2xl">
+          <DialogHeader className="border-border/60 shrink-0 border-b px-6 py-4">
+            <DialogTitle>
+              {editingCourse ? "Editar curso" : "Nuevo curso"}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {editingCourse
+                ? "Modifica nombre, grado, paralelo, institución y horario entre semana del curso."
+                : "Completa los datos del curso, elige la institución y define el horario de lunes a viernes."}
+            </DialogDescription>
           </DialogHeader>
           <Form {...form}>
             <form
-              onSubmit={form.handleSubmit(onCreate)}
-              className="flex flex-col gap-4"
+              onSubmit={form.handleSubmit(onSaveCourse)}
+              className="flex min-h-0 flex-1 flex-col overflow-hidden"
             >
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
               <FormField
                 control={form.control}
                 name="name"
@@ -292,32 +505,51 @@ export function CoursesAdminPanel() {
               </div>
               <FormField
                 control={form.control}
-                name="schoolName"
+                name="institution"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Institución</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <NativeSelect {...field}>
+                        {SCHOOL_INSTITUTIONS.map((code) => (
+                          <option key={code} value={code}>
+                            {institutionLabel(code)}
+                          </option>
+                        ))}
+                      </NativeSelect>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+              <div>
+                <p className="mb-2 text-sm font-medium">Horario entre semana</p>
+                <WeeklyScheduleEditor
+                  value={scheduleDraft}
+                  onChange={setScheduleDraft}
+                />
+              </div>
+              <WeeklySchedulePreview schedule={scheduleDraft} />
               {createError ? (
                 <p className="text-destructive text-sm" role="alert">
                   {createError}
                 </p>
               ) : null}
-              <DialogFooter>
+              </div>
+              <DialogFooter className="border-border/60 bg-muted/30 shrink-0 border-t px-6 py-4">
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setCreateOpen(false)}
+                  onClick={() => setCourseModalOpen(false)}
                 >
                   Cancelar
                 </Button>
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? "Guardando…" : "Crear"}
+                  {form.formState.isSubmitting
+                    ? "Guardando…"
+                    : editingCourse
+                      ? "Guardar cambios"
+                      : "Crear"}
                 </Button>
               </DialogFooter>
             </form>
@@ -332,6 +564,9 @@ export function CoursesAdminPanel() {
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Docentes del curso</DialogTitle>
+            <DialogDescription className="sr-only">
+              Selecciona qué profesores imparten este curso.
+            </DialogDescription>
           </DialogHeader>
           <p className="text-muted-foreground text-sm">
             {assignCourse ? (
@@ -385,6 +620,109 @@ export function CoursesAdminPanel() {
               {assignLoading ? "Guardando…" : "Guardar"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!enrollCourse}
+        onOpenChange={(o) => !o && setEnrollCourse(null)}
+      >
+        <DialogContent className="flex max-h-[min(92dvh,880px)] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <DialogHeader className="border-border/60 shrink-0 border-b px-6 py-4">
+            <DialogTitle>Matricular estudiantes</DialogTitle>
+            <DialogDescription className="sr-only">
+              Marca los estudiantes que pertenecen a este curso.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+            <p className="text-muted-foreground mb-4 text-sm">
+              {enrollCourse ? (
+                <>
+                  <span className="text-foreground font-medium">
+                    {enrollCourse.name}
+                  </span>{" "}
+                  — marca los estudiantes que pertenecen a este curso. Pueden
+                  estar en varios cursos a la vez.
+                </>
+              ) : null}
+            </p>
+            <SearchInput
+              placeholder="Buscar por cédula o nombre…"
+              value={enrollSearch}
+              onChange={(e) => setEnrollSearch(e.target.value)}
+              disabled={studentsLoadLoading}
+              className="mb-2"
+            />
+            <div className="mb-3">
+              <SelectAllVisibleRow
+                visibleIds={enrollVisibleIds}
+                selectedIds={selectedStudentIds}
+                onToggleAll={toggleEnrollSelectAllVisible}
+                disabled={studentsLoadLoading}
+                inputId="course-enroll-select-all"
+              />
+            </div>
+            {studentsLoadLoading ? (
+              <p className="text-muted-foreground py-6 text-center text-sm">
+                Cargando estudiantes…
+              </p>
+            ) : filteredStudentsForEnroll.length === 0 ? (
+              <p className="text-muted-foreground py-6 text-center text-sm">
+                {allStudents.length === 0
+                  ? "No hay estudiantes registrados."
+                  : "Ningún estudiante coincide con la búsqueda."}
+              </p>
+            ) : (
+              <ul
+                className="max-h-[min(52vh,22rem)] min-h-[9rem] space-y-2 overflow-y-auto overscroll-contain rounded-lg border border-border/50 bg-background/80 py-1 pr-2 pl-1 shadow-inner"
+                aria-label="Lista de estudiantes para matricular"
+              >
+                {filteredStudentsForEnroll.map((s) => {
+                  const sid = String(s._id)
+                  return (
+                    <li
+                      key={sid}
+                      className="border-border/60 flex items-center gap-3 rounded-lg border px-3 py-2"
+                    >
+                      <input
+                        id={`stu-${sid}`}
+                        type="checkbox"
+                        className="border-input size-4 shrink-0 rounded border"
+                        checked={selectedStudentIds.includes(sid)}
+                        onChange={() => toggleStudentEnrollment(sid)}
+                      />
+                      <label
+                        htmlFor={`stu-${sid}`}
+                        className="min-w-0 flex-1 cursor-pointer text-sm"
+                      >
+                        <span className="font-medium">
+                          {s.firstName} {s.lastName}
+                        </span>
+                        <span className="text-muted-foreground block text-xs">
+                          Cédula: {s.documentId}
+                        </span>
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+          <div className="border-border/60 bg-muted/30 shrink-0 space-y-2 border-t px-6 py-4">
+            {enrollError ? (
+              <p className="text-destructive text-sm" role="alert">
+                {enrollError}
+              </p>
+            ) : null}
+            <DialogFooter className="gap-2 border-0 p-0 sm:justify-end">
+              <Button variant="outline" onClick={() => setEnrollCourse(null)}>
+                Cerrar
+              </Button>
+              <Button onClick={() => void saveEnroll()} disabled={enrollLoading}>
+                {enrollLoading ? "Guardando…" : "Guardar matrícula"}
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

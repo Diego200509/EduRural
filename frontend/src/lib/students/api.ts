@@ -1,16 +1,13 @@
 import { api } from "@/lib/api/client"
+import type { Course } from "@/lib/courses/types"
 import type { CreateStudentFormValues } from "@/lib/students/schema"
 import type { Student } from "@/lib/students/types"
 
 function toPayload(values: CreateStudentFormValues) {
   return {
-    courseId: values.courseId,
     firstName: values.firstName,
     lastName: values.lastName,
     documentId: values.documentId.trim(),
-    grade: values.grade,
-    section: values.section.trim(),
-    schoolName: values.schoolName,
     guardianPhone: values.guardianPhone?.trim() || undefined,
     community: values.community?.trim() || undefined,
   }
@@ -23,6 +20,11 @@ export async function fetchStudents(): Promise<Student[]> {
 
 export async function fetchStudent(id: string): Promise<Student> {
   const { data } = await api.get<Student>(`/students/${id}`)
+  return data
+}
+
+export async function fetchStudentCourses(studentId: string): Promise<Course[]> {
+  const { data } = await api.get<Course[]>(`/students/${studentId}/courses`)
   return data
 }
 

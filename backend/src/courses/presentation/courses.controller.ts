@@ -15,8 +15,10 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { UserRole } from '../../users/domain/user-role';
 import { CoursesService } from '../application/courses.service';
+import { AssignStudentsDto } from '../dto/assign-students.dto';
 import { AssignTeachersDto } from '../dto/assign-teachers.dto';
 import { CreateCourseDto } from '../dto/create-course.dto';
+import { UpdateCourseDto } from '../dto/update-course.dto';
 
 @Controller('courses')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -36,6 +38,12 @@ export class CoursesController {
     }
     if (!user.teacherId) return [];
     return this.coursesService.findForTeacher(user.teacherId);
+  }
+
+  @Patch(':id')
+  @Roles(UserRole.ADMIN)
+  update(@Param('id') id: string, @Body() dto: UpdateCourseDto) {
+    return this.coursesService.update(id, dto);
   }
 
   @Get(':id')
@@ -58,5 +66,14 @@ export class CoursesController {
     @Body() dto: AssignTeachersDto,
   ) {
     return this.coursesService.assignTeachers(id, dto);
+  }
+
+  @Patch(':id/students')
+  @Roles(UserRole.ADMIN)
+  assignStudents(
+    @Param('id') id: string,
+    @Body() dto: AssignStudentsDto,
+  ) {
+    return this.coursesService.assignStudents(id, dto);
   }
 }

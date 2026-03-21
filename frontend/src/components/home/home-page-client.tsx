@@ -78,5 +78,5 @@ export function HomePageClient() {
     )
   }
 
-  return <HomeLanding data={data} />
+  return <HomeLanding data={data} viewerRole={user.role} />
 }

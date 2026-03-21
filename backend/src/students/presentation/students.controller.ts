@@ -37,6 +37,15 @@ export class StudentsController {
     return this.studentsService.findAll(user);
   }
 
+  @Get(':id/courses')
+  @Roles(UserRole.ADMIN, UserRole.TEACHER)
+  listEnrolledCourses(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.studentsService.listEnrolledCourses(id, user);
+  }
+
   @Get(':id')
   async findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     const student = await this.studentsService.findOne(id, user);

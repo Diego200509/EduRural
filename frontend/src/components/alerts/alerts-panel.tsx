@@ -10,6 +10,7 @@ import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 
 import { PageIntro } from "@/components/layout/page-intro"
+import { useAuth } from "@/components/providers/auth-provider"
 import { RiskLevelBadge } from "@/components/shared/risk-level-badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,6 +26,7 @@ import { fetchAtRiskStudents } from "@/lib/alerts/api"
 import type { AtRiskStudent, RiskLevel } from "@/lib/alerts/types"
 
 export function AlertsPanel() {
+  const { user } = useAuth()
   const [minRisk, setMinRisk] = useState<RiskLevel | "">("")
   const [items, setItems] = useState<AtRiskStudent[]>([])
   const [loading, setLoading] = useState(true)
@@ -121,7 +123,13 @@ export function AlertsPanel() {
               </p>
             </div>
             <Button variant="secondary" asChild>
-              <Link href="/asistencia">Ir a asistencia</Link>
+              <Link
+                href={user?.role === "teacher" ? "/mis-cursos" : "/asistencia"}
+              >
+                {user?.role === "teacher"
+                  ? "Ir a mis cursos"
+                  : "Ir a asistencia"}
+              </Link>
             </Button>
           </CardContent>
         </Card>

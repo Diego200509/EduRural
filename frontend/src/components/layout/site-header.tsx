@@ -50,7 +50,8 @@ function navItemsForUser(
     return [
       { href: "/", label: "Inicio" },
       { href: "/mis-cursos", label: "Mis cursos" },
-      ...common.slice(1),
+      { href: "/alertas", label: "Alertas" },
+      { href: "/reportes", label: "Reportes" },
     ]
   }
   return [{ href: "/", label: "Inicio" }]

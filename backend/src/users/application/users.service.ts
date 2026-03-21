@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcrypt';
 import { Model } from 'mongoose';
@@ -61,5 +65,39 @@ export class UsersService {
       firstName: user.firstName,
       lastName: user.lastName,
     };
+  }
+
+  async updateUser(
+    id: string,
+    patch: {
+      email: string;
+      firstName: string;
+      lastName: string;
+      password?: string;
+    },
+  ): Promise<UserDocument> {
+    const user = await this.findById(id);
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+    const email = patch.email.toLowerCase().trim();
+    const taken = await this.userModel
+      .findOne({ email, _id: { $ne: user._id } })
+      .exec();
+    if (taken) {
+      throw new ConflictException('Ya existe un usuario con ese correo');
+    }
+    user.email = email;
+    user.firstName = patch.firstName.trim();
+    user.lastName = patch.lastName.trim();
+    if (patch.password !== undefined && patch.password.length > 0) {
+      user.passwordHash = await bcrypt.hash(patch.password, SALT_ROUNDS);
+    }
+    return user.save();
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await this.userModel.findByIdAndDelete(id).exec();
+    return !!result;
   }
 }

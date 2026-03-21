@@ -59,9 +59,9 @@ export class ReportsService {
     }
 
     if (user.role === UserRole.TEACHER && user.teacherId) {
-      const courseIds =
-        await this.coursesService.getCourseObjectIdsForTeacher(user.teacherId);
-      if (!courseIds.length) {
+      const studentIds =
+        await this.coursesService.getStudentObjectIdsForTeacher(user.teacherId);
+      if (!studentIds.length) {
         return {
           date,
           totalStudents: 0,
@@ -74,10 +74,6 @@ export class ReportsService {
           },
         };
       }
-      const studentIds = await this.studentModel
-        .find({ courseId: { $in: courseIds } })
-        .distinct('_id')
-        .exec();
       const totalStudents = studentIds.length;
       const records = await this.attendanceModel
         .find({ date: day, studentId: { $in: studentIds } })

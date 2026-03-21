@@ -61,14 +61,15 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useAuth } from "@/components/providers/auth-provider"
-import { NativeSelect } from "@/components/ui/native-select"
 import { formatApiMessage } from "@/lib/api/errors"
 import { fetchCourses } from "@/lib/courses/api"
 import type { Course } from "@/lib/courses/types"
+import { institutionLabel } from "@/lib/institutions"
 import {
   createStudent,
   deleteStudent,
   fetchStudent,
+  fetchStudentCourses,
   fetchStudents,
   updateStudent,
 } from "@/lib/students/api"
@@ -78,21 +79,17 @@ import {
 } from "@/lib/students/schema"
 import {
   type Student,
-  studentCourseId,
-  studentCourseLabel,
+  enrollmentCountByStudentId,
+  enrollmentDisplayByStudentId,
 } from "@/lib/students/types"
 
 const STUDENT_FORM_ID = "student-register-form"
 const PAGE_SIZE = 8
 
 const defaultValues: CreateStudentFormValues = {
-  courseId: "",
   firstName: "",
   lastName: "",
   documentId: "",
-  grade: "",
-  section: "",
-  schoolName: "",
   guardianPhone: "",
   community: "",
 }
@@ -133,7 +130,7 @@ export function StudentRegistration() {
   }, [loadStudents])
 
   useEffect(() => {
-    if (!canMutate) return
+    if (!user || (user.role !== "admin" && user.role !== "teacher")) return
     let cancelled = false
     void (async () => {
       try {
@@ -146,22 +143,35 @@ export function StudentRegistration() {
     return () => {
       cancelled = true
     }
-  }, [canMutate])
+  }, [user])
+
+  const enrollmentByStudent = useMemo(
+    () => enrollmentCountByStudentId(courses),
+    [courses]
+  )
+
+  const enrollmentDisplayByStudent = useMemo(
+    () => enrollmentDisplayByStudentId(courses),
+    [courses]
+  )
 
   const filteredStudents = useMemo(() => {
     if (!search.trim()) return students
     const q = search.toLowerCase().trim()
-    return students.filter(
-      (s) =>
+    return students.filter((s) => {
+      const fromCourses = enrollmentDisplayByStudent.get(String(s._id))
+      const enrollMatch = fromCourses?.searchText.includes(q) ?? false
+      return (
+        enrollMatch ||
         s.firstName.toLowerCase().includes(q) ||
         s.lastName.toLowerCase().includes(q) ||
-        s.documentId.includes(q) ||
+        s.documentId.toLowerCase().includes(q) ||
         s.grade.toLowerCase().includes(q) ||
         s.section.toLowerCase().includes(q) ||
-        s.schoolName.toLowerCase().includes(q) ||
-        studentCourseLabel(s).toLowerCase().includes(q)
-    )
-  }, [students, search])
+        s.schoolName.toLowerCase().includes(q)
+      )
+    })
+  }, [students, search, enrollmentDisplayByStudent])
 
   const paginatedStudents = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -225,13 +235,9 @@ export function StudentRegistration() {
     try {
       const student = await fetchStudent(id)
       form.reset({
-        courseId: studentCourseId(student),
         firstName: student.firstName,
         lastName: student.lastName,
         documentId: student.documentId,
-        grade: student.grade,
-        section: student.section,
-        schoolName: student.schoolName,
         guardianPhone: student.guardianPhone ?? "",
         community: student.community ?? "",
       })
@@ -265,8 +271,8 @@ export function StudentRegistration() {
           title="Estudiantes"
           description={
             canMutate
-              ? "Registra estudiantes y asígnalos a un curso. Solo administradores pueden crear, editar o eliminar fichas."
-              : "Listado de estudiantes de tus cursos (solo lectura). La asistencia y alertas usan estos mismos datos."
+              ? "Registra fichas sin curso: la matrícula se hace desde Cursos. Solo administradores crean, editan o eliminan estudiantes."
+              : "Estudiantes matriculados en al menos uno de tus cursos (solo lectura)."
           }
         />
         <div className="flex shrink-0 flex-wrap gap-2">
@@ -320,14 +326,14 @@ export function StudentRegistration() {
             <div>
               <CardTitle>Listado</CardTitle>
               <CardDescription>
-                Busca por nombre, cédula o curso
+                Busca por nombre o cédula
                 {canMutate ? "; desde cada fila puedes ver, editar o borrar." : "."}
               </CardDescription>
             </div>
           </div>
           <div className="flex w-full items-center gap-2 sm:w-auto sm:max-w-xs">
             <SearchInput
-              placeholder="Buscar por nombre, cédula, curso…"
+              placeholder="Buscar por nombre o cédula…"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -375,14 +381,30 @@ export function StudentRegistration() {
                     <TableRow className="bg-muted/40 hover:bg-muted/40">
                       <TableHead>Cédula</TableHead>
                       <TableHead>Nombre</TableHead>
-                      <TableHead>Curso (grupo)</TableHead>
+                      <TableHead className="tabular-nums">Cursos</TableHead>
                       <TableHead>Grado · Paralelo</TableHead>
                       <TableHead>Institución</TableHead>
                       <TableHead className="w-12" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {paginatedStudents.map((s) => (
+                    {paginatedStudents.map((s) => {
+                      const sid = String(s._id)
+                      const enrollN = enrollmentByStudent.get(sid) ?? 0
+                      const fromCourses = enrollmentDisplayByStudent.get(sid)
+                      const legacyGrade = [s.grade, s.section]
+                        .map((x) => x?.trim())
+                        .filter(Boolean)
+                        .join(" · ")
+                      const gradeCell =
+                        fromCourses?.gradeSection ||
+                        legacyGrade ||
+                        (enrollN > 0 ? "—" : "Sin matrícula")
+                      const schoolCell =
+                        fromCourses?.schoolName?.trim() ||
+                        s.schoolName?.trim() ||
+                        (enrollN > 0 ? "—" : "Sin matrícula")
+                      return (
                       <TableRow
                         key={s._id}
                         className="transition-colors hover:bg-muted/30"
@@ -393,14 +415,12 @@ export function StudentRegistration() {
                         <TableCell className="font-medium">
                           {s.firstName} {s.lastName}
                         </TableCell>
-                        <TableCell className="max-w-[180px] truncate text-sm">
-                          {studentCourseLabel(s)}
+                        <TableCell className="text-muted-foreground tabular-nums">
+                          {enrollN}
                         </TableCell>
-                        <TableCell>
-                          {s.grade} · {s.section}
-                        </TableCell>
+                        <TableCell>{gradeCell}</TableCell>
                         <TableCell className="max-w-[200px] truncate sm:max-w-none">
-                          {s.schoolName}
+                          {schoolCell}
                         </TableCell>
                         <TableCell>
                           <ActionMenu
@@ -417,7 +437,8 @@ export function StudentRegistration() {
                           />
                         </TableCell>
                       </TableRow>
-                    ))}
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
@@ -479,7 +500,7 @@ export function StudentRegistration() {
                 className="flex min-h-0 flex-1 flex-col"
               >
                 <div className="grid max-h-[50vh] gap-4 overflow-y-auto px-6 py-5 sm:max-h-[min(52vh,420px)]">
-                  <StudentFormFields form={form} courses={courses} />
+                  <StudentFormFields form={form} />
                   {submitError ? (
                     <p
                       className="text-destructive text-sm sm:col-span-2"
@@ -540,13 +561,64 @@ export function StudentRegistration() {
 }
 
 function ViewStudentContent({ student }: { student: Student }) {
+  const [enrolled, setEnrolled] = useState<Course[]>([])
+  const [enrollLoading, setEnrollLoading] = useState(true)
+  const [enrollError, setEnrollError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setEnrollLoading(true)
+    setEnrollError(null)
+    void fetchStudentCourses(student._id)
+      .then((data) => {
+        if (!cancelled) setEnrolled(data)
+      })
+      .catch(() => {
+        if (!cancelled) setEnrollError("No se pudieron cargar las matrículas")
+      })
+      .finally(() => {
+        if (!cancelled) setEnrollLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [student._id])
+
   return (
     <div className="space-y-6">
-      <FormSection title="Curso de matrícula" icon={School}>
-        <div>
-          <p className="text-muted-foreground text-xs">Grupo asignado</p>
-          <p className="font-medium">{studentCourseLabel(student)}</p>
-        </div>
+      <FormSection
+        title="Matrículas en cursos"
+        description="Un mismo estudiante puede estar en varios cursos; se gestionan desde Cursos."
+        icon={School}
+      >
+        {enrollLoading ? (
+          <p className="text-muted-foreground text-sm">Cargando…</p>
+        ) : enrollError ? (
+          <p className="text-destructive text-sm" role="alert">
+            {enrollError}
+          </p>
+        ) : enrolled.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            No figura en ningún curso todavía. Usa{" "}
+            <span className="text-foreground font-medium">Cursos → Matricular</span>{" "}
+            para vincularlo.
+          </p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {enrolled.map((c) => (
+              <li
+                key={c._id}
+                className="border-border/60 rounded-lg border px-3 py-2"
+              >
+                <p className="font-medium">{c.name}</p>
+                <p className="text-muted-foreground text-xs">
+                  {c.grade} · {c.section} ·{" "}
+                  {institutionLabel(c.institution)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
       </FormSection>
       <FormSection title="Datos personales" icon={User}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -559,20 +631,6 @@ function ViewStudentContent({ student }: { student: Student }) {
             <p className="font-medium">
               {student.firstName} {student.lastName}
             </p>
-          </div>
-        </div>
-      </FormSection>
-      <FormSection title="Colegio y curso" icon={School}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className="text-muted-foreground text-xs">Curso · Paralelo</p>
-            <p className="font-medium">
-              {student.grade} · {student.section}
-            </p>
-          </div>
-          <div>
-            <p className="text-muted-foreground text-xs">Institución</p>
-            <p className="font-medium">{student.schoolName}</p>
           </div>
         </div>
       </FormSection>
@@ -596,49 +654,14 @@ function ViewStudentContent({ student }: { student: Student }) {
 
 function StudentFormFields({
   form,
-  courses,
 }: {
   form: ReturnType<typeof useForm<CreateStudentFormValues>>
-  courses: Course[]
 }) {
   return (
     <>
       <FormSection
-        title="Curso de matrícula"
-        description="El estudiante quedará vinculado a este grupo"
-        icon={School}
-        className="sm:col-span-2"
-      >
-        <FormField
-          control={form.control}
-          name="courseId"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Curso</FormLabel>
-              <FormControl>
-                <NativeSelect {...field}>
-                  <option value="">Selecciona un curso…</option>
-                  {courses.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.name} · {c.grade} {c.section} — {c.schoolName}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        {courses.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No hay cursos. Crea uno en la sección Cursos antes de registrar
-            estudiantes.
-          </p>
-        ) : null}
-      </FormSection>
-      <FormSection
         title="Datos personales"
-        description="Cédula y nombre completo"
+        description="Cédula y nombre completo. La matrícula en cursos se hace después en Cursos."
         icon={User}
         className="sm:col-span-2"
       >
@@ -683,57 +706,6 @@ function StudentFormFields({
             )}
           />
         </div>
-      </FormSection>
-      <FormSection
-        title="Colegio y curso"
-        description="En qué grado está y dónde estudia"
-        icon={School}
-        className="sm:col-span-2"
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            control={form.control}
-            name="grade"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Curso</FormLabel>
-                <FormControl>
-                  <Input placeholder="Ej. 9°" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="section"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Paralelo</FormLabel>
-                <FormControl>
-                  <Input placeholder="Ej. A" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-        <FormField
-          control={form.control}
-          name="schoolName"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Institución o sede</FormLabel>
-              <FormControl>
-                <Input
-                  placeholder="Nombre de la escuela o vereda"
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
       </FormSection>
       <FormSection
         title="Contacto (opcional)"

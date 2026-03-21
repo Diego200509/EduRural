@@ -17,6 +17,7 @@ import {
 import { formatApiMessage } from "@/lib/api/errors"
 import { fetchCourses } from "@/lib/courses/api"
 import type { Course, TeacherRef } from "@/lib/courses/types"
+import { institutionLabel } from "@/lib/institutions"
 
 function teacherName(t: TeacherRef | string): string {
   if (typeof t === "string") return t
@@ -113,7 +114,7 @@ export function MyCoursesPanel() {
                   <CardTitle className="text-lg leading-tight">{c.name}</CardTitle>
                   <CardDescription className="mt-1 flex items-center gap-1.5">
                     <School className="size-3.5 shrink-0" />
-                    {c.schoolName}
+                    {institutionLabel(c.institution)}
                   </CardDescription>
                 </div>
               </CardHeader>
@@ -133,7 +134,9 @@ export function MyCoursesPanel() {
                   </p>
                 ) : null}
                 <Button variant="secondary" size="sm" className="mt-2" asChild>
-                  <Link href="/estudiantes">Ver estudiantes del curso</Link>
+                  <Link href={`/mis-cursos/${c._id}`}>
+                    Abrir curso (estudiantes y asistencia)
+                  </Link>
                 </Button>
               </CardContent>
             </Card>

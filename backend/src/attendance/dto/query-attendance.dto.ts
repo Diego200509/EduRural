@@ -10,6 +10,11 @@ function emptyToUndefined({ value }: { value: unknown }) {
 export class QueryAttendanceDto {
   @IsOptional()
   @Transform(emptyToUndefined)
+  @IsMongoId({ message: 'Identificador de curso inválido' })
+  courseId?: string;
+
+  @IsOptional()
+  @Transform(emptyToUndefined)
   @IsMongoId({ message: 'Identificador de estudiante inválido' })
   studentId?: string;
 

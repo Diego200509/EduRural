@@ -38,7 +38,7 @@ export interface AtRiskStudentResponse {
     grade: string;
     section: string;
     schoolName: string;
-    courseId: string;
+    courseIds: string[];
   };
   riskLevel: RiskLevel;
   reasons: string[];
@@ -72,13 +72,15 @@ export class AlertsService {
 
     let studentQuery = this.studentModel.find();
     if (user.role === UserRole.TEACHER && user.teacherId) {
-      const courseIds =
-        await this.coursesService.getCourseObjectIdsForTeacher(user.teacherId);
-      if (!courseIds.length) return [];
-      studentQuery = studentQuery.where({ courseId: { $in: courseIds } });
+      const studentIds =
+        await this.coursesService.getStudentObjectIdsForTeacher(user.teacherId);
+      if (!studentIds.length) return [];
+      studentQuery = studentQuery.where({ _id: { $in: studentIds } });
     } else if (user.role !== UserRole.ADMIN) {
       throw new ForbiddenException();
     }
+
+    const courseMap = await this.coursesService.buildStudentCourseIdsMap(user);
 
     const students = await studentQuery.lean().exec();
     const now = new Date();
@@ -134,7 +136,7 @@ export class AlertsService {
           grade: s.grade,
           section: s.section,
           schoolName: s.schoolName,
-          courseId: s.courseId ? String(s.courseId) : '',
+          courseIds: courseMap.get(sid) ?? [],
         },
         riskLevel: evalResult.level,
         reasons: evalResult.reasons,

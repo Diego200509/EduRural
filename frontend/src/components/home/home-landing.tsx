@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
   ClipboardCheck,
   Clock,
@@ -25,6 +26,7 @@ import {
   todayIsoLocal,
 } from "@/lib/attendance/date-utils"
 import type { DashboardData } from "@/lib/home/dashboard-data"
+import type { UserRole } from "@/lib/auth/types"
 
 function formatDayShort(iso: string) {
   if (!iso) return "—"
@@ -55,11 +57,14 @@ function formatRelativeHint(iso: string) {
 
 interface HomeLandingProps {
   data: DashboardData
+  viewerRole: UserRole
 }
 
-export function HomeLanding({ data }: HomeLandingProps) {
+export function HomeLanding({ data, viewerRole }: HomeLandingProps) {
   const { totalStudents, attendancesToday, absentToday, lastRecord, recent, ok } =
     data
+  const isTeacher = viewerRole === "teacher"
+  const attendanceHubHref = isTeacher ? "/mis-cursos" : "/asistencia"
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-3 py-8 sm:gap-10 sm:px-4 sm:py-10 md:gap-12 md:py-12">
@@ -87,31 +92,60 @@ export function HomeLanding({ data }: HomeLandingProps) {
               <span className="text-primary">más permanencia</span> escolar
             </h1>
             <p className="text-muted-foreground max-w-md text-sm leading-relaxed sm:text-[0.95rem]">
-              Anota a tus estudiantes y el día a día de la asistencia en una
-              pantalla sencilla, pensada para aulas con poca señal de internet.
+              {isTeacher
+                ? "Desde cada curso ves el horario, la lista de estudiantes y registras la asistencia en el mismo lugar, pensado para aulas con poca señal."
+                : "Anota a tus estudiantes y el día a día de la asistencia en una pantalla sencilla, pensada para aulas con poca señal de internet."}
             </p>
             <div className="flex flex-col gap-2 pt-1 min-[400px]:flex-row min-[400px]:flex-wrap">
-              <Button
-                size="default"
-                className="w-full gap-1.5 shadow-sm min-[400px]:w-auto"
-                asChild
-              >
-                <Link href="/estudiantes">
-                  Estudiantes
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button
-                size="default"
-                variant="outline"
-                className="w-full gap-1.5 min-[400px]:w-auto"
-                asChild
-              >
-                <Link href="/asistencia">
-                  Asistencia
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
+              {isTeacher ? (
+                <>
+                  <Button
+                    size="default"
+                    className="w-full gap-1.5 shadow-sm min-[400px]:w-auto"
+                    asChild
+                  >
+                    <Link href="/mis-cursos">
+                      Mis cursos
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </Button>
+                  <Button
+                    size="default"
+                    variant="outline"
+                    className="w-full gap-1.5 min-[400px]:w-auto"
+                    asChild
+                  >
+                    <Link href="/alertas">
+                      Alertas
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    size="default"
+                    className="w-full gap-1.5 shadow-sm min-[400px]:w-auto"
+                    asChild
+                  >
+                    <Link href="/estudiantes">
+                      Estudiantes
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </Button>
+                  <Button
+                    size="default"
+                    variant="outline"
+                    className="w-full gap-1.5 min-[400px]:w-auto"
+                    asChild
+                  >
+                    <Link href="/asistencia">
+                      Asistencia
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </Button>
+                </>
+              )}
             </div>
           </div>
 
@@ -123,12 +157,15 @@ export function HomeLanding({ data }: HomeLandingProps) {
             <ul className="text-muted-foreground space-y-3 text-sm leading-relaxed">
               <li className="flex gap-2">
                 <span className="bg-primary/20 text-primary mt-1.5 size-1.5 shrink-0 rounded-full" />
-                Lista de estudiantes con datos de contacto cuando los necesites.
+                {isTeacher
+                  ? "En cada curso ves la lista con datos de contacto cuando los necesites."
+                  : "Lista de estudiantes con datos de contacto cuando los necesites."}
               </li>
               <li className="flex gap-2">
                 <span className="bg-primary/20 text-primary mt-1.5 size-1.5 shrink-0 rounded-full" />
-                Cada día marcas quién vino, llegó tarde o faltó, y queda
-                guardado para consultar después.
+                {isTeacher
+                  ? "Marcas presente, tarde o ausente por día; el historial queda en el mismo curso."
+                  : "Cada día marcas quién vino, llegó tarde o faltó, y queda guardado para consultar después."}
               </li>
               <li className="flex gap-2">
                 <span className="bg-primary/20 text-primary mt-1.5 size-1.5 shrink-0 rounded-full" />
@@ -185,24 +222,49 @@ export function HomeLanding({ data }: HomeLandingProps) {
           Qué puedes hacer
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
-          <ModuleCard
-            href="/estudiantes"
-            title="Estudiantes"
-            description="Alta de datos, escuela, curso y teléfono del familiar si lo tienes."
-            icon={BookOpen}
-            statLabel="En la lista"
-            statValue={String(totalStudents)}
-            footNote="Ir a estudiantes"
-          />
-          <ModuleCard
-            href="/asistencia"
-            title="Asistencia"
-            description="Presente, ausente o tarde por día con historial filtrable."
-            icon={ClipboardCheck}
-            statLabel="Hoy"
-            statValue={String(attendancesToday)}
-            footNote="Ver historial"
-          />
+          {isTeacher ? (
+            <>
+              <ModuleCard
+                href="/mis-cursos"
+                title="Mis cursos"
+                description="Horario semanal, estudiantes matriculados y registro de asistencia por curso."
+                icon={BookOpen}
+                statLabel="En la lista"
+                statValue={String(totalStudents)}
+                footNote="Abrir mis cursos"
+              />
+              <ModuleCard
+                href="/reportes"
+                title="Reportes"
+                description="Resúmenes y métricas para dar seguimiento a la permanencia escolar."
+                icon={BarChart3}
+                statLabel="Hoy"
+                statValue={String(attendancesToday)}
+                footNote="Ver reportes"
+              />
+            </>
+          ) : (
+            <>
+              <ModuleCard
+                href="/estudiantes"
+                title="Estudiantes"
+                description="Alta de datos, escuela, curso y teléfono del familiar si lo tienes."
+                icon={BookOpen}
+                statLabel="En la lista"
+                statValue={String(totalStudents)}
+                footNote="Ir a estudiantes"
+              />
+              <ModuleCard
+                href="/asistencia"
+                title="Asistencia"
+                description="Presente, ausente o tarde por día con historial filtrable."
+                icon={ClipboardCheck}
+                statLabel="Hoy"
+                statValue={String(attendancesToday)}
+                footNote="Ver historial"
+              />
+            </>
+          )}
         </div>
       </section>
 
@@ -212,10 +274,10 @@ export function HomeLanding({ data }: HomeLandingProps) {
             Lo último en asistencia
           </h2>
           <Link
-            href="/asistencia"
+            href={attendanceHubHref}
             className="text-primary text-sm font-medium hover:underline"
           >
-            Ir a asistencia
+            {isTeacher ? "Ir a mis cursos" : "Ir a asistencia"}
           </Link>
         </div>
         <Card className="border-border/80 overflow-hidden shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md dark:ring-white/10">

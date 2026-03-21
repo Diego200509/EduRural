@@ -1,13 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument } from 'mongoose';
 
 export type StudentDocument = HydratedDocument<Student>;
 
 @Schema({ timestamps: true, collection: 'students' })
 export class Student {
-  @Prop({ type: Types.ObjectId, ref: 'Course', required: true })
-  courseId!: Types.ObjectId;
-
   @Prop({ required: true, trim: true })
   firstName!: string;
 
@@ -17,13 +14,14 @@ export class Student {
   @Prop({ required: true, trim: true, unique: true })
   documentId!: string;
 
-  @Prop({ required: true, trim: true })
+  /** Campos opcionales (p. ej. legado o notas); la matrícula vive en Course.studentIds */
+  @Prop({ trim: true, default: '' })
   grade!: string;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ trim: true, default: '' })
   section!: string;
 
-  @Prop({ required: true, trim: true })
+  @Prop({ trim: true, default: '' })
   schoolName!: string;
 
   @Prop({ trim: true })

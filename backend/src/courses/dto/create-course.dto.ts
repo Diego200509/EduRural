@@ -1,4 +1,14 @@
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { SchoolInstitution } from '../domain/school-institution.enum';
+import { WeeklyScheduleDto } from './time-slot.dto';
 
 export class CreateCourseDto {
   @IsString()
@@ -16,8 +26,11 @@ export class CreateCourseDto {
   @MaxLength(32)
   section!: string;
 
-  @IsString()
-  @MinLength(1)
-  @MaxLength(200)
-  schoolName!: string;
+  @IsEnum(SchoolInstitution)
+  institution!: SchoolInstitution;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WeeklyScheduleDto)
+  weeklySchedule?: WeeklyScheduleDto;
 }

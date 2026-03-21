@@ -5,9 +5,11 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { CoursesService } from '../../courses/application/courses.service';
 import { UserRole } from '../../users/domain/user-role';
 import { UsersService } from '../../users/application/users.service';
 import { CreateTeacherDto } from '../dto/create-teacher.dto';
+import { UpdateTeacherDto } from '../dto/update-teacher.dto';
 import { Teacher, TeacherDocument } from '../infrastructure/teacher.schema';
 
 @Injectable()
@@ -16,6 +18,7 @@ export class TeachersService {
     @InjectModel(Teacher.name)
     private readonly teacherModel: Model<TeacherDocument>,
     private readonly usersService: UsersService,
+    private readonly coursesService: CoursesService,
   ) {}
 
   async create(dto: CreateTeacherDto): Promise<TeacherDocument> {
@@ -60,5 +63,58 @@ export class TeachersService {
     const t = await this.findByUserId(userId);
     if (!t) throw new NotFoundException('Perfil de docente no encontrado');
     return t;
+  }
+
+  async findOne(id: string): Promise<TeacherDocument> {
+    const doc = await this.teacherModel
+      .findById(id)
+      .populate('userId', 'email role firstName lastName')
+      .exec();
+    if (!doc) {
+      throw new NotFoundException('Profesor no encontrado');
+    }
+    return doc;
+  }
+
+  async update(
+    id: string,
+    dto: UpdateTeacherDto,
+  ): Promise<TeacherDocument> {
+    const teacher = await this.teacherModel.findById(id).exec();
+    if (!teacher) {
+      throw new NotFoundException('Profesor no encontrado');
+    }
+    const userId = String(teacher.userId);
+    await this.usersService.updateUser(userId, {
+      email: dto.email,
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      password: dto.password,
+    });
+    teacher.firstName = dto.firstName.trim();
+    teacher.lastName = dto.lastName.trim();
+    await teacher.save();
+    const populated = await this.teacherModel
+      .findById(teacher._id)
+      .populate('userId', 'email role firstName lastName')
+      .exec();
+    if (!populated) {
+      throw new NotFoundException('Profesor no encontrado');
+    }
+    return populated;
+  }
+
+  async remove(id: string): Promise<void> {
+    const teacher = await this.teacherModel.findById(id).exec();
+    if (!teacher) {
+      throw new NotFoundException('Profesor no encontrado');
+    }
+    const userId = String(teacher.userId);
+    await this.coursesService.removeTeacherFromAllCourses(id);
+    await this.teacherModel.findByIdAndDelete(id).exec();
+    const deleted = await this.usersService.deleteUser(userId);
+    if (!deleted) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
   }
 }
