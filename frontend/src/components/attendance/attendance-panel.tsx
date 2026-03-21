@@ -12,7 +12,18 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 
 import { PageIntro } from "@/components/layout/page-intro"
-import { Badge } from "@/components/ui/badge"
+import { ActionMenu } from "@/components/shared/action-menu"
+import { FormSection } from "@/components/shared/form-section"
+import { StatusBadge } from "@/components/shared/status-badge"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -39,6 +50,8 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
+import { Pagination } from "@/components/ui/pagination"
+import { SearchInput } from "@/components/ui/search-input"
 import {
   Table,
   TableBody,
@@ -48,28 +61,30 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { formatApiMessage } from "@/lib/api/errors"
-import { createAttendance, fetchAttendance } from "@/lib/attendance/api"
+import {
+  createAttendance,
+  deleteAttendance,
+  fetchAttendance,
+  fetchAttendanceRecord,
+  updateAttendance,
+} from "@/lib/attendance/api"
 import {
   type AttendanceFormValues,
   attendanceFormSchema,
 } from "@/lib/attendance/schema"
 import {
+  attendanceDateToInputValue,
+  todayIsoLocal as getCalendarToday,
+} from "@/lib/attendance/date-utils"
+import {
   type AttendanceRecord,
-  type AttendanceStatus,
   isStudentRef,
 } from "@/lib/attendance/types"
 import { fetchStudents } from "@/lib/students/api"
 import type { Student } from "@/lib/students/types"
 
 const ATTENDANCE_FORM_ID = "attendance-register-form"
-
-function todayIsoLocal() {
-  const d = new Date()
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, "0")
-  const day = String(d.getDate()).padStart(2, "0")
-  return `${y}-${m}-${day}`
-}
+const PAGE_SIZE = 10
 
 function formatDay(iso: string) {
   const d = new Date(iso)
@@ -82,29 +97,8 @@ function formatDay(iso: string) {
   })
 }
 
-const statusLabels: Record<AttendanceStatus, string> = {
-  present: "Presente",
-  absent: "Ausente",
-  late: "Tarde",
-}
-
-function StatusBadge({ status }: { status: AttendanceStatus }) {
-  const label = statusLabels[status]
-  if (status === "present") {
-    return (
-      <Badge className="border-emerald-500/30 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200">
-        {label}
-      </Badge>
-    )
-  }
-  if (status === "late") {
-    return (
-      <Badge className="border-amber-500/35 bg-amber-500/15 text-amber-900 dark:text-amber-100">
-        {label}
-      </Badge>
-    )
-  }
-  return <Badge variant="destructive">{label}</Badge>
+function studentLabel(s: Student) {
+  return `${s.firstName} ${s.lastName} · ${s.grade} ${s.section}`
 }
 
 export function AttendancePanel() {
@@ -115,12 +109,19 @@ export function AttendancePanel() {
   const [listError, setListError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [filterDate, setFilterDate] = useState("")
-  const [dialogOpen, setDialogOpen] = useState(false)
+  const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
+  const [dialogMode, setDialogMode] = useState<"create" | "view" | "edit" | null>(
+    null
+  )
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<AttendanceRecord | null>(null)
+  const [deleteLoading, setDeleteLoading] = useState(false)
 
   const defaultForm = useMemo(
     () => ({
       studentId: "",
-      date: todayIsoLocal(),
+      date: getCalendarToday(),
       status: "present" as const,
     }),
     []
@@ -145,6 +146,7 @@ export function AttendancePanel() {
         filterDate ? { date: filterDate } : undefined
       )
       setRecords(data)
+      setPage(1)
     } catch (e) {
       setListError(formatApiMessage(e))
     } finally {
@@ -160,6 +162,26 @@ export function AttendancePanel() {
     void loadAttendance()
   }, [loadAttendance])
 
+  const filteredRecords = useMemo(() => {
+    if (!search.trim()) return records
+    const q = search.toLowerCase().trim()
+    return records.filter((r) => {
+      const stu = isStudentRef(r.studentId) ? r.studentId : null
+      if (!stu) return false
+      return (
+        stu.firstName.toLowerCase().includes(q) ||
+        stu.lastName.toLowerCase().includes(q) ||
+        r.date.includes(q) ||
+        r.status.toLowerCase().includes(q)
+      )
+    })
+  }, [records, search])
+
+  const paginatedRecords = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredRecords.slice(start, start + PAGE_SIZE)
+  }, [filteredRecords, page])
+
   const form = useForm({
     resolver: zodResolver(attendanceFormSchema),
     defaultValues: defaultForm,
@@ -168,40 +190,100 @@ export function AttendancePanel() {
   async function onSubmit(values: AttendanceFormValues) {
     setSubmitError(null)
     try {
-      await createAttendance(values)
+      if (dialogMode === "edit" && selectedId) {
+        await updateAttendance(selectedId, {
+          studentId: values.studentId,
+          date: values.date,
+          status: values.status,
+        })
+      } else {
+        await createAttendance(values)
+      }
       await loadAttendance()
-      form.reset({ ...defaultForm, date: values.date, status: values.status })
-      setDialogOpen(false)
+      form.reset({
+        ...defaultForm,
+        date: values.date,
+        status: values.status,
+      })
+      setDialogMode(null)
+      setSelectedId(null)
     } catch (e) {
       setSubmitError(formatApiMessage(e))
     }
   }
 
+  async function handleDelete() {
+    if (!deleteTarget) return
+    setDeleteLoading(true)
+    try {
+      await deleteAttendance(deleteTarget._id)
+      setRecords((prev) => prev.filter((r) => r._id !== deleteTarget._id))
+      setDeleteTarget(null)
+    } finally {
+      setDeleteLoading(false)
+    }
+  }
+
+  function openCreate() {
+    form.reset({ ...defaultForm, date: getCalendarToday() })
+    setSubmitError(null)
+    setDialogMode("create")
+    setSelectedId(null)
+  }
+
+  function openView(id: string) {
+    setSelectedId(id)
+    setDialogMode("view")
+  }
+
+  async function openEdit(id: string) {
+    setSubmitError(null)
+    setSelectedId(id)
+    try {
+      const record = await fetchAttendanceRecord(id)
+      const studentId = isStudentRef(record.studentId)
+        ? record.studentId._id
+        : String(record.studentId)
+      form.reset({
+        studentId,
+        date: attendanceDateToInputValue(record.date),
+        status: record.status,
+      })
+      setDialogMode("edit")
+    } catch {
+      setDialogMode(null)
+      setSelectedId(null)
+    }
+  }
+
   function handleDialogChange(open: boolean) {
-    setDialogOpen(open)
     if (!open) {
-      form.reset({ ...defaultForm, date: todayIsoLocal() })
+      setDialogMode(null)
+      setSelectedId(null)
+      form.reset({ ...defaultForm, date: getCalendarToday() })
       setSubmitError(null)
     }
   }
 
-  function studentLabel(s: Student) {
-    return `${s.firstName} ${s.lastName} · ${s.grade} ${s.section}`
-  }
+  const selectedRecord = useMemo(
+    () => (selectedId ? records.find((r) => r._id === selectedId) : null),
+    [records, selectedId]
+  )
 
   const canRecord = !studentsLoading && students.length > 0
+  const isFormMode = dialogMode === "create" || dialogMode === "edit"
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <PageIntro
           title="Asistencia"
-          description="Un registro por estudiante y día: presente, ausente o tarde. El historial queda abajo."
+          description="Un registro por estudiante y día: presente, ausente o tarde."
         />
         <div className="flex shrink-0 flex-wrap gap-2">
           <Button
             variant="outline"
-            className="gap-2"
+            className="gap-2 transition-all hover:bg-muted/80"
             onClick={() => void loadAttendance()}
             disabled={listLoading}
           >
@@ -212,8 +294,8 @@ export function AttendancePanel() {
           </Button>
           <Button
             size="lg"
-            className="gap-2 shadow-md"
-            onClick={() => setDialogOpen(true)}
+            className="gap-2 shadow-md transition-all hover:shadow-lg"
+            onClick={openCreate}
             disabled={!canRecord}
             title={
               !canRecord && !studentsLoading
@@ -228,7 +310,7 @@ export function AttendancePanel() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card className="border-primary/15 from-primary/5 bg-gradient-to-br to-card ring-primary/10 shadow-sm ring-1">
+        <Card className="border-primary/20 from-primary/5 to-card bg-gradient-to-br shadow-sm ring-1 ring-primary/10 transition-all hover:shadow-md hover:ring-primary/15">
           <CardHeader className="flex flex-row items-center gap-3 space-y-0 pb-2">
             <span className="bg-primary/15 text-primary flex size-11 items-center justify-center rounded-xl">
               <ClipboardCheck className="size-5" />
@@ -241,7 +323,7 @@ export function AttendancePanel() {
             </div>
           </CardHeader>
         </Card>
-        <Card className="border-border/80 bg-card/80 shadow-sm ring-1 ring-black/5 dark:ring-white/10">
+        <Card className="border-border/80 bg-card/80 shadow-sm ring-1 ring-border/60 transition-all hover:shadow-md">
           <CardHeader className="flex flex-row items-center gap-3 space-y-0 pb-2">
             <span className="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-xl">
               <CalendarDays className="size-5" />
@@ -270,8 +352,8 @@ export function AttendancePanel() {
         </Card>
       ) : null}
 
-      <Card className="border-border/80 overflow-hidden shadow-md ring-1 ring-black/5 dark:ring-white/10">
-        <CardHeader className="from-muted/30 border-border/60 flex flex-col gap-4 border-b bg-gradient-to-r to-transparent sm:flex-row sm:items-center sm:justify-between">
+      <Card className="overflow-hidden shadow-md ring-1 ring-border/60 transition-all hover:shadow-lg">
+        <CardHeader className="border-border/60 flex flex-col gap-4 border-b bg-gradient-to-r from-muted/30 to-transparent sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <span className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-xl">
               <History className="size-5" />
@@ -279,18 +361,27 @@ export function AttendancePanel() {
             <div>
               <CardTitle>Historial</CardTitle>
               <CardDescription>
-                Consulta lo guardado. Usa el calendario para un día concreto o
-                «Ver todas».
+                Consulta lo guardado. Filtra por fecha o busca por estudiante.
               </CardDescription>
             </div>
           </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-2">
             <Input
               type="date"
               value={filterDate}
               onChange={(e) => setFilterDate(e.target.value)}
               className="sm:w-[180px]"
               aria-label="Filtrar por fecha"
+            />
+            <SearchInput
+              placeholder="Buscar estudiante o fecha…"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              className="sm:w-[220px]"
+              aria-label="Buscar en historial"
             />
             <Button
               type="button"
@@ -319,8 +410,7 @@ export function AttendancePanel() {
               </span>
               <div className="max-w-sm space-y-1">
                 <p className="text-foreground font-medium">
-                  Sin registros
-                  {filterDate ? " para esa fecha" : ""}
+                  Sin registros {filterDate ? "para esa fecha" : ""}
                 </p>
                 <p className="text-muted-foreground text-sm">
                   Cuando guardes asistencia desde el botón de arriba, aparecerá
@@ -331,7 +421,7 @@ export function AttendancePanel() {
                 <Button
                   variant="secondary"
                   className="gap-2"
-                  onClick={() => setDialogOpen(true)}
+                  onClick={openCreate}
                 >
                   <ClipboardCheck className="size-4" />
                   Registrar asistencia
@@ -339,47 +429,67 @@ export function AttendancePanel() {
               ) : null}
             </div>
           ) : (
-            <div className="rounded-xl ring-1 ring-border/60">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableHead>Fecha</TableHead>
-                    <TableHead>Estudiante</TableHead>
-                    <TableHead>Estado</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {records.map((r) => {
-                    const stu = isStudentRef(r.studentId)
-                      ? r.studentId
-                      : null
-                    return (
-                      <TableRow
-                        key={r._id}
-                        className="transition-colors hover:bg-muted/30"
-                      >
-                        <TableCell className="text-muted-foreground">
-                          {formatDay(r.date)}
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {stu
-                            ? `${stu.firstName} ${stu.lastName}`
-                            : "Estudiante"}
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge status={r.status} />
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+            <>
+              <div className="rounded-xl ring-1 ring-border/60 overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead>Fecha</TableHead>
+                      <TableHead>Estudiante</TableHead>
+                      <TableHead>Estado</TableHead>
+                      <TableHead className="w-12" />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedRecords.map((r) => {
+                      const stu = isStudentRef(r.studentId)
+                        ? r.studentId
+                        : null
+                      return (
+                        <TableRow
+                          key={r._id}
+                          className="transition-colors hover:bg-muted/30"
+                        >
+                          <TableCell className="text-muted-foreground">
+                            {formatDay(r.date)}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {stu
+                              ? `${stu.firstName} ${stu.lastName}`
+                              : "Estudiante"}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge status={r.status} />
+                          </TableCell>
+                          <TableCell>
+                            <ActionMenu
+                              actions={{
+                                onView: () => openView(r._id),
+                                onEdit: () => openEdit(r._id),
+                                onDelete: () => setDeleteTarget(r),
+                              }}
+                              aria-label={`Acciones del registro ${r._id}`}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <Pagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                totalItems={filteredRecords.length}
+                onPageChange={setPage}
+                className="mt-4"
+              />
+            </>
           )}
         </CardContent>
       </Card>
 
-      <Dialog open={dialogOpen} onOpenChange={handleDialogChange}>
+      <Dialog open={dialogMode !== null} onOpenChange={handleDialogChange}>
         <DialogContent
           showCloseButton
           className="max-w-[calc(100%-1.5rem)] gap-0 overflow-hidden p-0 sm:max-w-md"
@@ -390,30 +500,27 @@ export function AttendancePanel() {
                 <ClipboardCheck className="size-5" />
               </span>
               <div>
-                <DialogTitle>Registrar asistencia</DialogTitle>
+                <DialogTitle>
+                  {dialogMode === "view"
+                    ? "Detalle del registro"
+                    : dialogMode === "edit"
+                      ? "Editar asistencia"
+                      : "Registrar asistencia"}
+                </DialogTitle>
                 <DialogDescription>
-                  Selecciona estudiante, fecha y estado. Solo un registro por
-                  día y persona.
+                  {dialogMode === "view"
+                    ? "Información de solo lectura"
+                    : "Selecciona estudiante, fecha y estado."}
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          {studentsLoading ? (
-            <div className="text-muted-foreground flex items-center gap-2 px-6 py-8 text-sm">
-              <RefreshCw className="size-4 animate-spin" />
-              Cargando estudiantes…
+          {dialogMode === "view" && selectedRecord ? (
+            <div className="px-6 py-5">
+              <ViewAttendanceContent record={selectedRecord} />
             </div>
-          ) : students.length === 0 ? (
-            <div className="space-y-4 px-6 py-8 text-center">
-              <p className="text-muted-foreground text-sm">
-                No hay estudiantes. Regístralos antes de continuar.
-              </p>
-              <Button asChild variant="secondary">
-                <Link href="/estudiantes">Ir a estudiantes</Link>
-              </Button>
-            </div>
-          ) : (
+          ) : isFormMode ? (
             <Form {...form}>
               <form
                 id={ATTENDANCE_FORM_ID}
@@ -421,58 +528,64 @@ export function AttendancePanel() {
                 className="flex flex-col"
               >
                 <div className="grid gap-4 px-6 py-5">
-                  <FormField
-                    control={form.control}
-                    name="studentId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Estudiante</FormLabel>
-                        <FormControl>
-                          <NativeSelect {...field}>
-                            <option value="">Seleccionar…</option>
-                            {students.map((s) => (
-                              <option key={s._id} value={s._id}>
-                                {studentLabel(s)}
-                              </option>
-                            ))}
-                          </NativeSelect>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <FormSection
+                    title="Registro"
+                    description="Estudiante, fecha y estado"
+                    icon={ClipboardCheck}
+                  >
                     <FormField
                       control={form.control}
-                      name="date"
+                      name="studentId"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Fecha</FormLabel>
-                          <FormControl>
-                            <Input type="date" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="status"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Estado</FormLabel>
+                          <FormLabel>Estudiante</FormLabel>
                           <FormControl>
                             <NativeSelect {...field}>
-                              <option value="present">Presente</option>
-                              <option value="absent">Ausente</option>
-                              <option value="late">Tarde</option>
+                              <option value="">Seleccionar…</option>
+                              {students.map((s) => (
+                                <option key={s._id} value={s._id}>
+                                  {studentLabel(s)}
+                                </option>
+                              ))}
                             </NativeSelect>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
-                  </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <FormField
+                        control={form.control}
+                        name="date"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Fecha</FormLabel>
+                            <FormControl>
+                              <Input type="date" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="status"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Estado</FormLabel>
+                            <FormControl>
+                              <NativeSelect {...field}>
+                                <option value="present">Presente</option>
+                                <option value="absent">Ausente</option>
+                                <option value="late">Tarde</option>
+                              </NativeSelect>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </FormSection>
                   {submitError ? (
                     <p className="text-destructive text-sm" role="alert">
                       {submitError}
@@ -497,9 +610,64 @@ export function AttendancePanel() {
                 </DialogFooter>
               </form>
             </Form>
-          )}
+          ) : null}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar registro de asistencia?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer.
+              {deleteTarget && isStudentRef(deleteTarget.studentId)
+                ? ` Se eliminará el registro de ${deleteTarget.studentId.firstName} ${deleteTarget.studentId.lastName} del ${formatDay(deleteTarget.date)}.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteLoading}>Cancelar</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              onClick={() => void handleDelete()}
+              disabled={deleteLoading}
+            >
+              {deleteLoading ? "Eliminando…" : "Eliminar"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  )
+}
+
+function ViewAttendanceContent({ record }: { record: AttendanceRecord }) {
+  const stu = isStudentRef(record.studentId) ? record.studentId : null
+  return (
+    <FormSection
+      title="Registro"
+      description="Información del registro de asistencia"
+      icon={ClipboardCheck}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="text-muted-foreground text-xs">Fecha</p>
+          <p className="font-medium">{formatDay(record.date)}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground text-xs">Estudiante</p>
+          <p className="font-medium">
+            {stu ? `${stu.firstName} ${stu.lastName}` : "—"}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground mb-1 text-xs">Estado</p>
+          <StatusBadge status={record.status} />
+        </div>
+      </div>
+    </FormSection>
   )
 }

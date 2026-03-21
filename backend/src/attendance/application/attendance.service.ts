@@ -9,6 +9,7 @@ import { Model, Types } from 'mongoose';
 import { AttendanceStatus } from '../domain/attendance-status';
 import { CreateAttendanceDto } from '../dto/create-attendance.dto';
 import { QueryAttendanceDto } from '../dto/query-attendance.dto';
+import { UpdateAttendanceDto } from '../dto/update-attendance.dto';
 import {
   Attendance,
   AttendanceDocument,
@@ -63,6 +64,54 @@ export class AttendanceService {
       .populate('studentId', 'firstName lastName grade section schoolName')
       .sort({ date: -1, createdAt: -1 })
       .exec();
+  }
+
+  async findOne(id: string): Promise<AttendanceDocument | null> {
+    return this.attendanceModel
+      .findById(id)
+      .populate('studentId', 'firstName lastName grade section schoolName')
+      .exec();
+  }
+
+  async update(
+    id: string,
+    dto: UpdateAttendanceDto,
+  ): Promise<AttendanceDocument | null> {
+    const doc = await this.attendanceModel.findById(id).exec();
+    if (!doc) return null;
+    const student = await this.studentModel.findById(dto.studentId).exec();
+    if (!student) {
+      throw new NotFoundException('No se encontró el estudiante indicado');
+    }
+    const day = parseDayUtc(dto.date);
+    try {
+      return await this.attendanceModel
+        .findByIdAndUpdate(
+          id,
+          {
+            studentId: new Types.ObjectId(dto.studentId),
+            date: day,
+            status: dto.status as AttendanceStatus,
+          },
+          { returnDocument: 'after' },
+        )
+        .populate('studentId', 'firstName lastName grade section schoolName')
+        .exec();
+    } catch (err: unknown) {
+      if (this.isDuplicateKeyError(err)) {
+        throw new ConflictException(
+          'Ya existe un registro de asistencia para ese estudiante en la fecha indicada',
+        );
+      }
+      throw new InternalServerErrorException(
+        'No se pudo actualizar el registro de asistencia',
+      );
+    }
+  }
+
+  async remove(id: string): Promise<boolean> {
+    const result = await this.attendanceModel.findByIdAndDelete(id).exec();
+    return !!result;
   }
 
   private isDuplicateKeyError(err: unknown): boolean {

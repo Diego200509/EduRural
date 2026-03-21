@@ -20,9 +20,26 @@ export async function fetchStudents(): Promise<Student[]> {
   return data
 }
 
+export async function fetchStudent(id: string): Promise<Student> {
+  const { data } = await api.get<Student>(`/students/${id}`)
+  return data
+}
+
 export async function createStudent(
   values: CreateStudentFormValues
 ): Promise<Student> {
   const { data } = await api.post<Student>("/students", toPayload(values))
   return data
+}
+
+export async function updateStudent(
+  id: string,
+  values: CreateStudentFormValues
+): Promise<Student> {
+  const { data } = await api.put<Student>(`/students/${id}`, toPayload(values))
+  return data
+}
+
+export async function deleteStudent(id: string): Promise<void> {
+  await api.delete(`/students/${id}`)
 }
