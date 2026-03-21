@@ -1,7 +1,5 @@
-import { HomeLanding } from "@/components/home/home-landing"
-import { getDashboardData } from "@/lib/home/dashboard-data"
+import { HomePageClient } from "@/components/home/home-page-client"
 
-export default async function Home() {
-  const data = await getDashboardData()
-  return <HomeLanding data={data} />
+export default function Home() {
+  return <HomePageClient />
 }
