@@ -2,9 +2,9 @@ export type Student = {
   _id: string
   firstName: string
   lastName: string
-  documentId?: string
+  documentId: string
   grade: string
-  section?: string
+  section: string
   schoolName: string
   guardianPhone?: string
   community?: string

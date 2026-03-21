@@ -6,9 +6,9 @@ function toPayload(values: CreateStudentFormValues) {
   return {
     firstName: values.firstName,
     lastName: values.lastName,
-    documentId: values.documentId?.trim() || undefined,
+    documentId: values.documentId.trim(),
     grade: values.grade,
-    section: values.section?.trim() || undefined,
+    section: values.section.trim(),
     schoolName: values.schoolName,
     guardianPhone: values.guardianPhone?.trim() || undefined,
     community: values.community?.trim() || undefined,

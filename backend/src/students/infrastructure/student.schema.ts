@@ -11,14 +11,14 @@ export class Student {
   @Prop({ required: true, trim: true })
   lastName!: string;
 
-  @Prop({ trim: true, sparse: true, unique: true })
-  documentId?: string;
+  @Prop({ required: true, trim: true, unique: true })
+  documentId!: string;
 
   @Prop({ required: true, trim: true })
   grade!: string;
 
-  @Prop({ trim: true })
-  section?: string;
+  @Prop({ required: true, trim: true })
+  section!: string;
 
   @Prop({ required: true, trim: true })
   schoolName!: string;
