@@ -16,23 +16,23 @@ export class CreateStudentDto {
   @MaxLength(120)
   lastName!: string;
 
+  @IsOptional()
   @IsString()
-  @MinLength(1, { message: 'La cédula es obligatoria' })
   @MaxLength(32)
-  documentId!: string;
+  documentId?: string;
 
   @IsString()
-  @MinLength(1, { message: 'El curso es obligatorio' })
+  @MinLength(1, { message: 'El grado es obligatorio' })
   @MaxLength(32)
   grade!: string;
 
+  @IsOptional()
   @IsString()
-  @MinLength(1, { message: 'El paralelo es obligatorio' })
   @MaxLength(32)
-  section!: string;
+  section?: string;
 
   @IsString()
-  @MinLength(1, { message: 'La institución es obligatoria' })
+  @MinLength(1, { message: 'La institución o sede es obligatoria' })
   @MaxLength(200)
   schoolName!: string;
 

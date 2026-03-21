@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Estudiantes | EduRural",
+  title: "Estudiantes | Deserción rural",
   description: "Registro y listado de estudiantes",
 }
 

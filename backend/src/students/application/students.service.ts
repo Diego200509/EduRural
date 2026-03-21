@@ -23,7 +23,7 @@ export class StudentsService {
     } catch (err: unknown) {
       if (this.isDuplicateKeyError(err)) {
         throw new ConflictException(
-          'Ya existe un estudiante con esa cédula o código',
+          'Ya existe un estudiante con ese documento o código',
         );
       }
       throw new InternalServerErrorException('No se pudo registrar el estudiante');
@@ -42,9 +42,9 @@ export class StudentsService {
     return {
       firstName: dto.firstName.trim(),
       lastName: dto.lastName.trim(),
-      documentId: dto.documentId.trim(),
+      documentId: emptyToUndefined(dto.documentId),
       grade: dto.grade.trim(),
-      section: dto.section.trim(),
+      section: emptyToUndefined(dto.section),
       schoolName: dto.schoolName.trim(),
       guardianPhone: emptyToUndefined(dto.guardianPhone),
       community: emptyToUndefined(dto.community),

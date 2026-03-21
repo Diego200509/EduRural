@@ -3,7 +3,6 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { AttendanceModule } from './attendance/attendance.module';
 import { StudentsModule } from './students/students.module';
 
 @Module({
@@ -21,7 +20,6 @@ import { StudentsModule } from './students/students.module';
       }),
     }),
     StudentsModule,
-    AttendanceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
