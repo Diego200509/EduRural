@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { CoursesModule } from '../courses/courses.module';
 import { AttendanceService } from './application/attendance.service';
 import {
   Attendance,
@@ -14,6 +15,7 @@ import { Student, StudentSchema } from '../students/infrastructure/student.schem
       { name: Attendance.name, schema: AttendanceSchema },
       { name: Student.name, schema: StudentSchema },
     ]),
+    CoursesModule,
   ],
   controllers: [AttendanceController],
   providers: [AttendanceService],

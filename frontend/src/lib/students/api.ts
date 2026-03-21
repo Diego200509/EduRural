@@ -4,6 +4,7 @@ import type { Student } from "@/lib/students/types"
 
 function toPayload(values: CreateStudentFormValues) {
   return {
+    courseId: values.courseId,
     firstName: values.firstName,
     lastName: values.lastName,
     documentId: values.documentId.trim(),

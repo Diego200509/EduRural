@@ -60,7 +60,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useAuth } from "@/components/providers/auth-provider"
+import { NativeSelect } from "@/components/ui/native-select"
 import { formatApiMessage } from "@/lib/api/errors"
+import { fetchCourses } from "@/lib/courses/api"
+import type { Course } from "@/lib/courses/types"
 import {
   createStudent,
   deleteStudent,
@@ -72,12 +76,17 @@ import {
   type CreateStudentFormValues,
   createStudentSchema,
 } from "@/lib/students/schema"
-import type { Student } from "@/lib/students/types"
+import {
+  type Student,
+  studentCourseId,
+  studentCourseLabel,
+} from "@/lib/students/types"
 
 const STUDENT_FORM_ID = "student-register-form"
 const PAGE_SIZE = 8
 
 const defaultValues: CreateStudentFormValues = {
+  courseId: "",
   firstName: "",
   lastName: "",
   documentId: "",
@@ -89,6 +98,9 @@ const defaultValues: CreateStudentFormValues = {
 }
 
 export function StudentRegistration() {
+  const { user } = useAuth()
+  const canMutate = user?.role === "admin"
+  const [courses, setCourses] = useState<Course[]>([])
   const [students, setStudents] = useState<Student[]>([])
   const [listLoading, setListLoading] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
@@ -120,6 +132,22 @@ export function StudentRegistration() {
     void loadStudents()
   }, [loadStudents])
 
+  useEffect(() => {
+    if (!canMutate) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const list = await fetchCourses()
+        if (!cancelled) setCourses(list)
+      } catch {
+        if (!cancelled) setCourses([])
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [canMutate])
+
   const filteredStudents = useMemo(() => {
     if (!search.trim()) return students
     const q = search.toLowerCase().trim()
@@ -130,7 +158,8 @@ export function StudentRegistration() {
         s.documentId.includes(q) ||
         s.grade.toLowerCase().includes(q) ||
         s.section.toLowerCase().includes(q) ||
-        s.schoolName.toLowerCase().includes(q)
+        s.schoolName.toLowerCase().includes(q) ||
+        studentCourseLabel(s).toLowerCase().includes(q)
     )
   }, [students, search])
 
@@ -196,6 +225,7 @@ export function StudentRegistration() {
     try {
       const student = await fetchStudent(id)
       form.reset({
+        courseId: studentCourseId(student),
         firstName: student.firstName,
         lastName: student.lastName,
         documentId: student.documentId,
@@ -229,11 +259,15 @@ export function StudentRegistration() {
   const isFormMode = dialogMode === "create" || dialogMode === "edit"
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-3 py-8 sm:gap-8 sm:px-4 sm:py-10">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <PageIntro
           title="Estudiantes"
-          description="Gestiona el padrón para seguimiento en zona rural: datos obligatorios y contexto opcional."
+          description={
+            canMutate
+              ? "Registra estudiantes y asígnalos a un curso. Solo administradores pueden crear, editar o eliminar fichas."
+              : "Listado de estudiantes de tus cursos (solo lectura). La asistencia y alertas usan estos mismos datos."
+          }
         />
         <div className="flex shrink-0 flex-wrap gap-2">
           <Button
@@ -248,14 +282,16 @@ export function StudentRegistration() {
             />
             Actualizar
           </Button>
-          <Button
-            size="lg"
-            className="gap-2 shadow-md transition-all hover:shadow-lg"
-            onClick={openCreate}
-          >
-            <UserPlus className="size-5" />
-            Nuevo estudiante
-          </Button>
+          {canMutate ? (
+            <Button
+              size="lg"
+              className="gap-2 shadow-md transition-all hover:shadow-lg"
+              onClick={openCreate}
+            >
+              <UserPlus className="size-5" />
+              Nuevo estudiante
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -284,7 +320,8 @@ export function StudentRegistration() {
             <div>
               <CardTitle>Listado</CardTitle>
               <CardDescription>
-                Cédula, nombre, curso e institución.
+                Busca por nombre, cédula o curso
+                {canMutate ? "; desde cada fila puedes ver, editar o borrar." : "."}
               </CardDescription>
             </div>
           </div>
@@ -323,10 +360,12 @@ export function StudentRegistration() {
                   Agrega el primero para poder usar asistencia y reportes.
                 </p>
               </div>
-              <Button size="lg" className="gap-2" onClick={openCreate}>
-                <UserPlus className="size-5" />
-                Registrar estudiante
-              </Button>
+              {canMutate ? (
+                <Button size="lg" className="gap-2" onClick={openCreate}>
+                  <UserPlus className="size-5" />
+                  Registrar estudiante
+                </Button>
+              ) : null}
             </div>
           ) : (
             <>
@@ -336,7 +375,8 @@ export function StudentRegistration() {
                     <TableRow className="bg-muted/40 hover:bg-muted/40">
                       <TableHead>Cédula</TableHead>
                       <TableHead>Nombre</TableHead>
-                      <TableHead>Curso</TableHead>
+                      <TableHead>Curso (grupo)</TableHead>
+                      <TableHead>Grado · Paralelo</TableHead>
                       <TableHead>Institución</TableHead>
                       <TableHead className="w-12" />
                     </TableRow>
@@ -353,6 +393,9 @@ export function StudentRegistration() {
                         <TableCell className="font-medium">
                           {s.firstName} {s.lastName}
                         </TableCell>
+                        <TableCell className="max-w-[180px] truncate text-sm">
+                          {studentCourseLabel(s)}
+                        </TableCell>
                         <TableCell>
                           {s.grade} · {s.section}
                         </TableCell>
@@ -363,8 +406,12 @@ export function StudentRegistration() {
                           <ActionMenu
                             actions={{
                               onView: () => openView(s._id),
-                              onEdit: () => openEdit(s._id),
-                              onDelete: () => setDeleteTarget(s),
+                              ...(canMutate
+                                ? {
+                                    onEdit: () => openEdit(s._id),
+                                    onDelete: () => setDeleteTarget(s),
+                                  }
+                                : {}),
                             }}
                             aria-label={`Acciones de ${s.firstName} ${s.lastName}`}
                           />
@@ -432,7 +479,7 @@ export function StudentRegistration() {
                 className="flex min-h-0 flex-1 flex-col"
               >
                 <div className="grid max-h-[50vh] gap-4 overflow-y-auto px-6 py-5 sm:max-h-[min(52vh,420px)]">
-                  <StudentFormFields form={form} />
+                  <StudentFormFields form={form} courses={courses} />
                   {submitError ? (
                     <p
                       className="text-destructive text-sm sm:col-span-2"
@@ -495,6 +542,12 @@ export function StudentRegistration() {
 function ViewStudentContent({ student }: { student: Student }) {
   return (
     <div className="space-y-6">
+      <FormSection title="Curso de matrícula" icon={School}>
+        <div>
+          <p className="text-muted-foreground text-xs">Grupo asignado</p>
+          <p className="font-medium">{studentCourseLabel(student)}</p>
+        </div>
+      </FormSection>
       <FormSection title="Datos personales" icon={User}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -509,7 +562,7 @@ function ViewStudentContent({ student }: { student: Student }) {
           </div>
         </div>
       </FormSection>
-      <FormSection title="Datos académicos" icon={School}>
+      <FormSection title="Colegio y curso" icon={School}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <p className="text-muted-foreground text-xs">Curso · Paralelo</p>
@@ -543,14 +596,49 @@ function ViewStudentContent({ student }: { student: Student }) {
 
 function StudentFormFields({
   form,
+  courses,
 }: {
   form: ReturnType<typeof useForm<CreateStudentFormValues>>
+  courses: Course[]
 }) {
   return (
     <>
       <FormSection
+        title="Curso de matrícula"
+        description="El estudiante quedará vinculado a este grupo"
+        icon={School}
+        className="sm:col-span-2"
+      >
+        <FormField
+          control={form.control}
+          name="courseId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Curso</FormLabel>
+              <FormControl>
+                <NativeSelect {...field}>
+                  <option value="">Selecciona un curso…</option>
+                  {courses.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name} · {c.grade} {c.section} — {c.schoolName}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        {courses.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            No hay cursos. Crea uno en la sección Cursos antes de registrar
+            estudiantes.
+          </p>
+        ) : null}
+      </FormSection>
+      <FormSection
         title="Datos personales"
-        description="Cédula e identificación"
+        description="Cédula y nombre completo"
         icon={User}
         className="sm:col-span-2"
       >
@@ -597,8 +685,8 @@ function StudentFormFields({
         </div>
       </FormSection>
       <FormSection
-        title="Datos académicos"
-        description="Curso, paralelo e institución"
+        title="Colegio y curso"
+        description="En qué grado está y dónde estudia"
         icon={School}
         className="sm:col-span-2"
       >
@@ -649,7 +737,7 @@ function StudentFormFields({
       </FormSection>
       <FormSection
         title="Contacto (opcional)"
-        description="Representante y ubicación"
+        description="Teléfono de un familiar y dirección si la conoces"
         icon={IdCard}
         className="sm:col-span-2"
       >

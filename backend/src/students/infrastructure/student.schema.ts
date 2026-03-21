@@ -1,10 +1,13 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 
 export type StudentDocument = HydratedDocument<Student>;
 
 @Schema({ timestamps: true, collection: 'students' })
 export class Student {
+  @Prop({ type: Types.ObjectId, ref: 'Course', required: true })
+  courseId!: Types.ObjectId;
+
   @Prop({ required: true, trim: true })
   firstName!: string;
 

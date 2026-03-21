@@ -62,42 +62,51 @@ export function HomeLanding({ data }: HomeLandingProps) {
     data
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-10 md:gap-12 md:py-12">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-3 py-8 sm:gap-10 sm:px-4 sm:py-10 md:gap-12 md:py-12">
       {!ok ? (
         <p
           className="text-muted-foreground border-border/80 bg-muted/40 rounded-xl border px-4 py-3 text-center text-sm"
           role="status"
         >
-          No se pudieron cargar las métricas. Comprueba que el servidor esté en
-          marcha y vuelve a intentar.
+          No pudimos cargar los números de la página. Comprueba que la
+          aplicación esté conectada al servidor e inténtalo otra vez.
         </p>
       ) : null}
 
       <section className="border-border/70 bg-card/90 relative overflow-hidden rounded-2xl border shadow-md ring-1 ring-black/5 dark:ring-white/10">
         <div className="from-primary/15 pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-gradient-to-br to-transparent blur-3xl" />
         <div className="from-primary/8 pointer-events-none absolute -bottom-16 -left-16 size-64 rounded-full bg-gradient-to-tr to-transparent blur-2xl" />
-        <div className="relative grid items-center gap-8 p-6 md:grid-cols-2 md:gap-10 md:p-8 lg:p-10">
-          <div className="flex flex-col gap-4">
-            <p className="text-primary inline-flex w-fit items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold tracking-wide uppercase">
-              <MapPin className="size-3.5" aria-hidden />
+        <div className="relative grid items-center gap-6 p-4 sm:gap-8 sm:p-6 md:grid-cols-2 md:gap-10 md:p-8 lg:p-10">
+          <div className="flex flex-col gap-3 sm:gap-4">
+            <p className="text-primary inline-flex w-fit max-w-full items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[0.65rem] font-semibold tracking-wide uppercase sm:px-3 sm:text-xs">
+              <MapPin className="size-3.5 shrink-0" aria-hidden />
               Zona rural
             </p>
-            <h1 className="text-foreground text-2xl font-semibold tracking-tight md:text-3xl lg:text-[1.75rem] lg:leading-tight">
+            <h1 className="text-foreground text-xl font-semibold leading-snug tracking-tight sm:text-2xl md:text-3xl lg:text-[1.75rem] lg:leading-tight">
               Menos deserción,{" "}
               <span className="text-primary">más permanencia</span> escolar
             </h1>
-            <p className="text-muted-foreground max-w-md text-sm leading-relaxed md:text-[0.95rem]">
-              Registra estudiantes y controla asistencia con una interfaz clara,
-              pensada para docentes en contextos con conectividad limitada.
+            <p className="text-muted-foreground max-w-md text-sm leading-relaxed sm:text-[0.95rem]">
+              Anota a tus estudiantes y el día a día de la asistencia en una
+              pantalla sencilla, pensada para aulas con poca señal de internet.
             </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button size="default" className="gap-1.5 shadow-sm" asChild>
+            <div className="flex flex-col gap-2 pt-1 min-[400px]:flex-row min-[400px]:flex-wrap">
+              <Button
+                size="default"
+                className="w-full gap-1.5 shadow-sm min-[400px]:w-auto"
+                asChild
+              >
                 <Link href="/estudiantes">
                   Estudiantes
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
-              <Button size="default" variant="outline" className="gap-1.5" asChild>
+              <Button
+                size="default"
+                variant="outline"
+                className="w-full gap-1.5 min-[400px]:w-auto"
+                asChild
+              >
                 <Link href="/asistencia">
                   Asistencia
                   <ArrowRight className="size-4" />
@@ -106,7 +115,7 @@ export function HomeLanding({ data }: HomeLandingProps) {
             </div>
           </div>
 
-          <div className="border-border/60 bg-muted/25 flex flex-col gap-4 rounded-xl border p-5 shadow-inner">
+          <div className="border-border/60 bg-muted/25 flex flex-col gap-3 rounded-xl border p-4 shadow-inner sm:gap-4 sm:p-5">
             <div className="flex items-center gap-2 text-sm font-medium">
               <Sparkles className="text-primary size-4" />
               Resumen rápido
@@ -114,24 +123,25 @@ export function HomeLanding({ data }: HomeLandingProps) {
             <ul className="text-muted-foreground space-y-3 text-sm leading-relaxed">
               <li className="flex gap-2">
                 <span className="bg-primary/20 text-primary mt-1.5 size-1.5 shrink-0 rounded-full" />
-                Padrón centralizado con datos de contacto y contexto rural.
+                Lista de estudiantes con datos de contacto cuando los necesites.
               </li>
               <li className="flex gap-2">
                 <span className="bg-primary/20 text-primary mt-1.5 size-1.5 shrink-0 rounded-full" />
-                Un registro de asistencia por estudiante y día, con historial.
+                Cada día marcas quién vino, llegó tarde o faltó, y queda
+                guardado para consultar después.
               </li>
               <li className="flex gap-2">
                 <span className="bg-primary/20 text-primary mt-1.5 size-1.5 shrink-0 rounded-full" />
-                Panel con métricas y actividad para ver el pulso del aula.
+                En inicio ves números útiles y lo último que se registró.
               </li>
             </ul>
           </div>
         </div>
       </section>
 
-      <section aria-label="Indicadores">
+      <section aria-label="Resumen">
         <h2 className="text-foreground mb-4 text-sm font-semibold tracking-tight md:mb-5 md:text-base">
-          Indicadores
+          En resumen
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard
@@ -144,14 +154,14 @@ export function HomeLanding({ data }: HomeLandingProps) {
           <MetricCard
             label="Asistencias hoy"
             value={attendancesToday}
-            hint="Registros del día"
+            hint="Lo marcado para hoy"
             icon={ClipboardCheck}
             tone="default"
           />
           <MetricCard
             label="Ausentes hoy"
             value={absentToday}
-            hint="En la fecha actual"
+            hint="Marcados ausentes hoy"
             icon={UserX}
             tone="amber"
           />
@@ -170,19 +180,19 @@ export function HomeLanding({ data }: HomeLandingProps) {
         </div>
       </section>
 
-      <section aria-label="Módulos">
+      <section aria-label="Accesos principales">
         <h2 className="text-foreground mb-4 text-sm font-semibold tracking-tight md:mb-5 md:text-base">
-          Módulos
+          Qué puedes hacer
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
           <ModuleCard
             href="/estudiantes"
             title="Estudiantes"
-            description="Institución, paralelo, representante y dirección opcional."
+            description="Alta de datos, escuela, curso y teléfono del familiar si lo tienes."
             icon={BookOpen}
-            statLabel="Registrados"
+            statLabel="En la lista"
             statValue={String(totalStudents)}
-            footNote="Gestionar padrón"
+            footNote="Ir a estudiantes"
           />
           <ModuleCard
             href="/asistencia"
@@ -196,10 +206,10 @@ export function HomeLanding({ data }: HomeLandingProps) {
         </div>
       </section>
 
-      <section aria-label="Actividad reciente">
+      <section aria-label="Últimas asistencias">
         <div className="mb-4 flex flex-col gap-1 sm:mb-5 sm:flex-row sm:items-end sm:justify-between">
           <h2 className="text-foreground text-sm font-semibold tracking-tight md:text-base">
-            Actividad reciente
+            Lo último en asistencia
           </h2>
           <Link
             href="/asistencia"
@@ -212,7 +222,7 @@ export function HomeLanding({ data }: HomeLandingProps) {
           <CardHeader className="border-border/60 bg-muted/30 border-b py-4">
             <CardTitle className="text-base">Últimos registros</CardTitle>
             <CardDescription>
-              Los más recientes según el servidor.
+              Las marcas más nuevas que aparecen en el sistema.
             </CardDescription>
           </CardHeader>
           <CardContent className="px-0 pt-0">

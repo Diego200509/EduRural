@@ -1,11 +1,16 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import type { AuthUser } from '../../auth/domain/auth-user';
+import { CoursesService } from '../../courses/application/courses.service';
+import { parseDayUtc } from '../../common/parse-day-utc';
+import { UserRole } from '../../users/domain/user-role';
 import { AttendanceStatus } from '../domain/attendance-status';
 import { CreateAttendanceDto } from '../dto/create-attendance.dto';
 import { QueryAttendanceDto } from '../dto/query-attendance.dto';
@@ -23,9 +28,14 @@ export class AttendanceService {
     private readonly attendanceModel: Model<AttendanceDocument>,
     @InjectModel(Student.name)
     private readonly studentModel: Model<StudentDocument>,
+    private readonly coursesService: CoursesService,
   ) {}
 
-  async create(dto: CreateAttendanceDto): Promise<AttendanceDocument> {
+  async create(
+    dto: CreateAttendanceDto,
+    user: AuthUser,
+  ): Promise<AttendanceDocument> {
+    await this.assertCanMarkAttendanceForStudent(user, dto.studentId);
     const student = await this.studentModel.findById(dto.studentId).exec();
     if (!student) {
       throw new NotFoundException('No se encontró el estudiante indicado');
@@ -51,34 +61,65 @@ export class AttendanceService {
     }
   }
 
-  async findAll(query: QueryAttendanceDto): Promise<AttendanceDocument[]> {
+  async findAll(
+    query: QueryAttendanceDto,
+    user: AuthUser,
+  ): Promise<AttendanceDocument[]> {
     const filter: Record<string, unknown> = {};
     if (query.studentId) {
+      await this.assertCanMarkAttendanceForStudent(user, query.studentId);
       filter.studentId = new Types.ObjectId(query.studentId);
     }
     if (query.date) {
       filter.date = parseDayUtc(query.date);
     }
+
+    if (user.role === UserRole.TEACHER && user.teacherId) {
+      const courseIds =
+        await this.coursesService.getCourseObjectIdsForTeacher(user.teacherId);
+      if (!courseIds.length) return [];
+      const inScope = await this.studentModel
+        .find({ courseId: { $in: courseIds } })
+        .distinct('_id')
+        .exec();
+      if (!inScope.length) return [];
+      if (query.studentId) {
+        // Ya validado; el filtro por studentId puntual basta
+      } else {
+        filter.studentId = { $in: inScope };
+      }
+    }
+
     return this.attendanceModel
       .find(filter)
-      .populate('studentId', 'firstName lastName grade section schoolName')
+      .populate('studentId', 'firstName lastName grade section schoolName courseId')
       .sort({ date: -1, createdAt: -1 })
       .exec();
   }
 
-  async findOne(id: string): Promise<AttendanceDocument | null> {
-    return this.attendanceModel
+  async findOne(id: string, user: AuthUser): Promise<AttendanceDocument | null> {
+    const record = await this.attendanceModel
       .findById(id)
-      .populate('studentId', 'firstName lastName grade section schoolName')
+      .populate('studentId', 'firstName lastName grade section schoolName courseId')
       .exec();
+    if (!record) return null;
+    const sid = record.studentId as unknown as { _id: Types.ObjectId };
+    const studentIdStr = sid?._id ? String(sid._id) : String(record.studentId);
+    await this.assertCanMarkAttendanceForStudent(user, studentIdStr);
+    return record;
   }
 
   async update(
     id: string,
     dto: UpdateAttendanceDto,
+    user: AuthUser,
   ): Promise<AttendanceDocument | null> {
     const doc = await this.attendanceModel.findById(id).exec();
     if (!doc) return null;
+    const prevStudentId = String(doc.studentId);
+    await this.assertCanMarkAttendanceForStudent(user, prevStudentId);
+    await this.assertCanMarkAttendanceForStudent(user, dto.studentId);
+
     const student = await this.studentModel.findById(dto.studentId).exec();
     if (!student) {
       throw new NotFoundException('No se encontró el estudiante indicado');
@@ -95,7 +136,7 @@ export class AttendanceService {
           },
           { returnDocument: 'after' },
         )
-        .populate('studentId', 'firstName lastName grade section schoolName')
+        .populate('studentId', 'firstName lastName grade section schoolName courseId')
         .exec();
     } catch (err: unknown) {
       if (this.isDuplicateKeyError(err)) {
@@ -109,9 +150,34 @@ export class AttendanceService {
     }
   }
 
-  async remove(id: string): Promise<boolean> {
+  async remove(id: string, user: AuthUser): Promise<boolean> {
+    const doc = await this.attendanceModel.findById(id).exec();
+    if (!doc) return false;
+    await this.assertCanMarkAttendanceForStudent(user, String(doc.studentId));
     const result = await this.attendanceModel.findByIdAndDelete(id).exec();
     return !!result;
+  }
+
+  private async assertCanMarkAttendanceForStudent(
+    user: AuthUser,
+    studentId: string,
+  ): Promise<void> {
+    if (user.role === UserRole.ADMIN) return;
+    if (user.role === UserRole.TEACHER && user.teacherId) {
+      const student = await this.studentModel.findById(studentId).exec();
+      if (!student) throw new NotFoundException('Estudiante no encontrado');
+      const ok = await this.coursesService.teacherTeachesStudentCourse(
+        user.teacherId,
+        student.courseId,
+      );
+      if (!ok) {
+        throw new ForbiddenException(
+          'Solo puedes registrar asistencia de estudiantes de tus cursos',
+        );
+      }
+      return;
+    }
+    throw new ForbiddenException();
   }
 
   private isDuplicateKeyError(err: unknown): boolean {
@@ -122,13 +188,4 @@ export class AttendanceService {
       (err as { code?: number }).code === 11000
     );
   }
-}
-
-/** Interpreta YYYY-MM-DD como medianoche UTC (día calendario estable). */
-function parseDayUtc(isoDate: string): Date {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  if (!y || !m || !d) {
-    throw new Error('Fecha inválida');
-  }
-  return new Date(Date.UTC(y, m - 1, d));
 }

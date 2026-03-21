@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 export const createStudentSchema = z.object({
+  courseId: z.string().min(1, "Selecciona el curso del estudiante"),
   firstName: z.string().min(1, "El nombre es obligatorio").max(120),
   lastName: z.string().min(1, "El apellido es obligatorio").max(120),
   documentId: z

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import { SiteHeader } from "@/components/layout/site-header";
+import { AuthProvider } from "@/components/providers/auth-provider";
 
 import "./globals.css";
 
@@ -31,10 +32,12 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <div className="from-primary/[0.06] via-background to-muted/50 dark:from-primary/10 dark:via-background dark:to-muted/20 relative min-h-screen bg-gradient-to-b">
-          <SiteHeader />
-          <main className="flex-1">{children}</main>
-        </div>
+        <AuthProvider>
+          <div className="from-primary/[0.06] via-background to-muted/50 dark:from-primary/10 dark:via-background dark:to-muted/20 relative min-h-screen bg-gradient-to-b">
+            <SiteHeader />
+            <main className="flex-1 pb-6 sm:pb-8">{children}</main>
+          </div>
+        </AuthProvider>
       </body>
     </html>
   );

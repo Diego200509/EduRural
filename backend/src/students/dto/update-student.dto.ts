@@ -1,4 +1,5 @@
 import {
+  IsMongoId,
   IsOptional,
   IsString,
   MaxLength,
@@ -6,6 +7,10 @@ import {
 } from 'class-validator';
 
 export class UpdateStudentDto {
+  @IsOptional()
+  @IsMongoId({ message: 'Curso inválido' })
+  courseId?: string;
+
   @IsString()
   @MinLength(1, { message: 'El nombre es obligatorio' })
   @MaxLength(120)

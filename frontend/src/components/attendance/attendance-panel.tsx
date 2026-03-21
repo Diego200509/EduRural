@@ -274,11 +274,11 @@ export function AttendancePanel() {
   const isFormMode = dialogMode === "create" || dialogMode === "edit"
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-3 py-8 sm:gap-8 sm:px-4 sm:py-10">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <PageIntro
           title="Asistencia"
-          description="Un registro por estudiante y día: presente, ausente o tarde."
+          description="Cada día eliges al estudiante y marcas si vino, faltó o llegó tarde. Solo puede haber una marca por persona y día."
         />
         <div className="flex shrink-0 flex-wrap gap-2">
           <Button
@@ -329,7 +329,7 @@ export function AttendancePanel() {
               <CalendarDays className="size-5" />
             </span>
             <div>
-              <CardDescription>Filtro de fecha</CardDescription>
+              <CardDescription>Fecha en el calendario</CardDescription>
               <CardTitle className="text-base font-medium">
                 {filterDate || "Todas las fechas"}
               </CardTitle>
@@ -361,7 +361,8 @@ export function AttendancePanel() {
             <div>
               <CardTitle>Historial</CardTitle>
               <CardDescription>
-                Consulta lo guardado. Filtra por fecha o busca por estudiante.
+                Mira lo que ya guardaste: elige un día en el calendario o
+                escribe un nombre.
               </CardDescription>
             </div>
           </div>
@@ -509,8 +510,8 @@ export function AttendancePanel() {
                 </DialogTitle>
                 <DialogDescription>
                   {dialogMode === "view"
-                    ? "Información de solo lectura"
-                    : "Selecciona estudiante, fecha y estado."}
+                    ? "Solo consulta; para cambiar algo usa editar en el menú de la tabla."
+                    : "Elige quién es, el día y si vino, faltó o llegó tarde."}
                 </DialogDescription>
               </div>
             </div>
@@ -529,8 +530,8 @@ export function AttendancePanel() {
               >
                 <div className="grid gap-4 px-6 py-5">
                   <FormSection
-                    title="Registro"
-                    description="Estudiante, fecha y estado"
+                    title="Datos del día"
+                    description="Quién, qué día y cómo asistió"
                     icon={ClipboardCheck}
                   >
                     <FormField
@@ -649,7 +650,7 @@ function ViewAttendanceContent({ record }: { record: AttendanceRecord }) {
   return (
     <FormSection
       title="Registro"
-      description="Información del registro de asistencia"
+      description="Lo que quedó guardado para ese día"
       icon={ClipboardCheck}
     >
       <div className="grid gap-4 sm:grid-cols-2">
